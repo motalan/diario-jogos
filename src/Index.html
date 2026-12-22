@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+  <?!= include('css_base'); ?>
+  <?!= include('css_componentes'); ?>
+  <?!= include('css_paginas'); ?>
+</head>
+<body>
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+  <div class="barra-carregando" aria-hidden="true"></div>
+
+  <div class="folha">
+    <header class="topo">
+      <h1 class="titulo">Diário de jogos</h1>
+      <nav id="abas" aria-label="Páginas">
+        <button type="button" data-pagina="resumo">Resumo</button>
+        <button type="button" data-pagina="biblioteca">Biblioteca</button>
+        <button type="button" data-pagina="sessoes">Sessões</button>
+        <button type="button" data-pagina="reviews">Reviews</button>
+        <button type="button" data-pagina="ajustes">Ajustes</button>
+      </nav>
+    </header>
+
+    <main id="conteudo">
+      <!-- ===================== RESUMO ===================== -->
+      <section id="pagina-resumo" class="pagina" aria-labelledby="titulo-resumo">
+        <h2 id="titulo-resumo" class="so-leitor">Resumo</h2>
+        <div class="abertura">
+          <p class="frase" id="resumo-frase"></p>
+          <p class="filtro-periodo">
+            <span id="resumo-modo-ano">
+              Mostrando <select id="resumo-ano" class="select-inline" aria-label="Ano"></select>
+              ou <button type="button" class="botao-inline" id="resumo-para-intervalo">entre duas datas</button>
+            </span>
+            <span id="resumo-modo-intervalo" hidden>
+              Mostrando de <input type="text" id="resumo-de" data-seletor="data" class="campo-inline" aria-label="Data inicial">
+              até <input type="text" id="resumo-ate" data-seletor="data" class="campo-inline" aria-label="Data final">
+              ou <button type="button" class="botao-inline" id="resumo-para-ano">um ano inteiro</button>
+            </span>
+          </p>
+        </div>
+
+        <section class="bloco com-margem" id="bloco-calendario" aria-labelledby="titulo-calendario">
+          <p class="margem nota-mao" id="nota-dias"></p>
+          <h3 id="titulo-calendario">Dias em que joguei</h3>
+          <div class="calendario" id="resumo-calendario"></div>
+          <p class="legenda-cal" aria-hidden="true">
+            menos <span class="dia"></span><span class="dia n1"></span><span class="dia n2"></span><span class="dia n3"></span> mais tempo
+          </p>
+        </section>
+
+        <div class="grade-resumo">
+          <section class="bloco com-margem" aria-labelledby="titulo-sessoes-mes">
+            <p class="margem nota-mao" id="nota-mes"></p>
+            <h3 id="titulo-sessoes-mes">Sessões por mês</h3>
+            <div id="graf-sessoes"></div>
+          </section>
+          <section class="bloco" aria-labelledby="titulo-ranking">
+            <h3 id="titulo-ranking">Onde o tempo foi</h3>
+            <ol class="pontilhado" id="resumo-ranking"></ol>
+          </section>
+          <section class="bloco" aria-labelledby="titulo-horas-mes">
+            <h3 id="titulo-horas-mes">Horas por mês</h3>
+            <div id="graf-horas"></div>
+          </section>
+          <section class="bloco" aria-labelledby="titulo-numeros">
+            <h3 id="titulo-numeros">Outros números</h3>
+            <dl class="pontilhado" id="resumo-numeros"></dl>
+          </section>
+        </div>
+
+        <details class="tabela-dados">
+          <summary>Ver os números mês a mês</summary>
+          <div id="resumo-tabela"></div>
+        </details>
+
+        <section class="bloco" aria-labelledby="titulo-bib-hoje">
+          <h3 id="titulo-bib-hoje">Biblioteca hoje</h3>
+          <p class="frase-menor" id="resumo-biblioteca"></p>
+        </section>
+      </section>
+
+      <!-- ===================== BIBLIOTECA ===================== -->
+      <section id="pagina-biblioteca" class="pagina" aria-labelledby="titulo-biblioteca" hidden>
+        <h2 id="titulo-biblioteca" class="so-leitor">Biblioteca</h2>
+        <div class="barra-acoes">
+          <input type="search" id="bib-busca" class="campo-linha busca" placeholder="Procurar um jogo" aria-label="Procurar um jogo">
+          <select id="bib-filtro-status" aria-label="Filtrar por status"></select>
+          <select id="bib-filtro-plataforma" aria-label="Filtrar por plataforma"></select>
+          <select id="bib-filtro-possui" aria-label="Filtrar por posse">
+            <option value="">Tenho ou não</option>
+            <option value="Sim">Só os que tenho</option>
+            <option value="Não">Só os que não tenho</option>
+          </select>
+          <button type="button" class="botao" id="bib-novo">Anotar jogo novo</button>
+        </div>
+        <p class="contagem" id="bib-contagem"></p>
+
+        <form id="form-jogo" class="ficha" autocomplete="off" hidden>
+          <h3 data-titulo>Jogo novo</h3>
+          <input type="hidden" name="id">
+          <div class="ficha-jogo">
+            <div class="ficha-capa">
+              <div class="capa grande" id="jogo-capa-preview"></div>
+              <label class="botao-texto arquivo">Escolher capa
+                <input type="file" id="jogo-imagem" accept="image/jpeg,image/png,image/webp" hidden>
+              </label>
+              <button type="button" class="botao-texto perigo" id="jogo-remover-imagem" hidden>Tirar capa</button>
+            </div>
+            <div class="ficha-campos">
+              <label class="campo"><span class="rotulo">Nome</span>
+                <input name="nome" class="campo-linha" required maxlength="150"></label>
+              <fieldset class="campo">
+                <legend class="rotulo">Plataformas</legend>
+                <div id="jogo-plataformas" class="marcacoes"></div>
+                <p class="dica">Para incluir uma plataforma nova, adicione o nome na aba "Plataformas" da planilha.</p>
+              </fieldset>
+              <div class="linha-campos">
+                <label class="campo"><span class="rotulo">Status</span><select name="status" id="jogo-status" required></select></label>
+                <label class="campo"><span class="rotulo">Tenho o jogo?</span>
+                  <select name="possui"><option value="Sim">Sim</option><option value="Não">Não</option></select></label>
+              </div>
+              <label class="campo"><span class="rotulo">Observações</span>
+                <textarea name="observacoes" class="campo-linha" rows="2" maxlength="300"
+                  placeholder="Onde parei, se vale esperar promoção..."></textarea></label>
+            </div>
+          </div>
+          <p class="dica">A capa é reduzida para até 800 px e salva na pasta do Drive escolhida em Ajustes.</p>
+          <div class="ficha-acoes">
+            <button type="button" class="botao-texto" data-cancelar>Cancelar</button>
+            <button type="submit" class="botao">Salvar jogo</button>
+          </div>
+        </form>
+
+        <div id="bib-grupos"></div>
+      </section>
+
+      <!-- ===================== SESSÕES ===================== -->
+      <section id="pagina-sessoes" class="pagina" aria-labelledby="titulo-sessoes" hidden>
+        <h2 id="titulo-sessoes" class="so-leitor">Sessões</h2>
+        <div class="barra-acoes">
+          <select id="ses-filtro-jogo" aria-label="Filtrar por jogo"></select>
+          <select id="ses-filtro-ano" aria-label="Filtrar por ano"></select>
+          <button type="button" class="botao" id="ses-nova">Anotar sessão</button>
+        </div>
+        <div class="resumo-sessoes">
+          <p class="frase-menor" id="ses-frase"></p>
+          <ol class="pontilhado curto" id="ses-ranking" aria-label="Jogos com mais tempo"></ol>
+        </div>
+
+        <form id="form-sessao" class="ficha" autocomplete="off" hidden>
+          <h3 data-titulo>Sessão nova</h3>
+          <input type="hidden" name="id">
+          <div class="linha-campos">
+            <label class="campo largo"><span class="rotulo">Jogo</span><select name="jogo_id" id="sessao-jogo" required></select></label>
+            <label class="campo"><span class="rotulo">Data</span><input type="text" name="data" data-seletor="data" class="campo-linha" required></label>
+            <label class="campo"><span class="rotulo">Início</span><input type="text" name="inicio" data-seletor="hora" class="campo-linha" required></label>
+            <label class="campo"><span class="rotulo">Fim</span><input type="text" name="fim" data-seletor="hora" class="campo-linha" required></label>
+          </div>
+          <p class="dica" id="sessao-duracao" aria-live="polite"></p>
+          <div id="editor-sessao"></div>
+          <div class="ficha-acoes">
+            <button type="button" class="botao-texto" data-cancelar>Cancelar</button>
+            <button type="submit" class="botao">Salvar sessão</button>
+          </div>
+        </form>
+
+        <div id="ses-lista"></div>
+      </section>
+
+      <!-- ===================== REVIEWS ===================== -->
+      <section id="pagina-reviews" class="pagina" aria-labelledby="titulo-reviews" hidden>
+        <h2 id="titulo-reviews" class="so-leitor">Reviews</h2>
+        <div class="barra-acoes">
+          <select id="rev-filtro-jogo" aria-label="Filtrar por jogo"></select>
+          <select id="rev-ordem" aria-label="Ordenar">
+            <option value="data">Mais recentes primeiro</option>
+            <option value="nota">Maior nota primeiro</option>
+          </select>
+          <button type="button" class="botao" id="rev-nova">Escrever review</button>
+        </div>
+
+        <form id="form-review" class="ficha" autocomplete="off" hidden>
+          <h3 data-titulo>Review nova</h3>
+          <input type="hidden" name="id">
+          <div class="linha-campos">
+            <label class="campo largo"><span class="rotulo">Jogo</span><select name="jogo_id" id="review-jogo" required></select></label>
+            <label class="campo"><span class="rotulo">Plataforma</span><select name="plataforma" id="review-plataforma" required></select></label>
+            <label class="campo"><span class="rotulo">Data</span><input type="text" name="data" data-seletor="data" class="campo-linha" required></label>
+          </div>
+          <div id="review-notas" class="notas"></div>
+          <div id="editor-review"></div>
+          <p class="previa">Nota final <strong id="review-previa">–</strong></p>
+          <div class="ficha-acoes">
+            <button type="button" class="botao-texto" data-cancelar>Cancelar</button>
+            <button type="submit" class="botao">Salvar review</button>
+          </div>
+        </form>
+
+        <div id="rev-lista"></div>
+      </section>
+
+      <!-- ===================== AJUSTES ===================== -->
+      <section id="pagina-ajustes" class="pagina" aria-labelledby="titulo-ajustes" hidden>
+        <h2 id="titulo-ajustes" class="so-leitor">Ajustes</h2>
+        <form id="form-pesos" class="ficha">
+          <h3>Pesos das categorias</h3>
+          <p class="dica">
+            A nota final é uma média ponderada: Σ(nota × peso) ÷ Σ pesos. O fator replay vale 10 quando é "Sim" e 0 quando é "Não".
+            Os pesos não precisam somar 100: a última coluna mostra quanto cada um vale de fato.
+          </p>
+          <table class="tabela-pesos">
+            <thead><tr><th>Categoria</th><th class="centro">Peso</th><th class="num">Vale na nota</th></tr></thead>
+            <tbody id="pesos-linhas"></tbody>
+            <tfoot><tr><td>Soma dos pesos</td><td class="centro" id="pesos-soma">–</td><td></td></tr></tfoot>
+          </table>
+          <div class="ficha-acoes"><button type="submit" class="botao">Salvar pesos</button></div>
+        </form>
+
+        <form id="form-ajustes" class="ficha" autocomplete="off">
+          <h3>Pasta das capas no Google Drive</h3>
+          <p class="dica">Cole o ID da pasta ou o link dela (https://drive.google.com/drive/folders/...). Deixe vazio para desativar o envio de capas.</p>
+          <label class="campo"><span class="rotulo">ID ou link da pasta</span>
+            <input name="pasta_drive_id" class="campo-linha" placeholder="1AbC..."></label>
+          <p class="dica" id="ajustes-pasta-status"></p>
+          <div class="ficha-acoes"><button type="submit" class="botao">Salvar pasta</button></div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <div id="aviso" class="aviso" role="status" aria-live="polite"></div>
+
+  <?!= include('js_util'); ?>
+  <?!= include('js_estado'); ?>
+  <?!= include('js_componentes'); ?>
+  <?!= include('js_resumo'); ?>
+  <?!= include('js_biblioteca'); ?>
+  <?!= include('js_sessoes'); ?>
+  <?!= include('js_reviews'); ?>
+  <?!= include('js_ajustes'); ?>
+  <?!= include('js_main'); ?>
+</body>
+</html>

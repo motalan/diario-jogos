@@ -1,0 +1,161 @@
+<script>
+/* =====================================================================
+   js_biblioteca — página Biblioteca: jogos agrupados por status,
+   filtros e a ficha de cadastro (com capa).
+   ===================================================================== */
+
+const GRUPOS_STATUS = [
+  { titulo: 'Jogando agora', status: ['Jogando'] },
+  { titulo: 'Zerados e platinados', status: ['Zerado', 'Platinado'] },
+  { titulo: 'Na fila', status: ['Na fila'] },
+  { titulo: 'Abandonados', status: ['Abandonado'] }
+];
+
+Paginas.biblioteca = {
+  imagem: { nova: null, remover: false },
+
+  iniciar() {
+    ['#bib-busca', '#bib-filtro-status', '#bib-filtro-plataforma', '#bib-filtro-possui']
+      .forEach(sel => $(sel).addEventListener('input', () => this.renderizarLista()));
+    $('#bib-novo').addEventListener('click', () => this.abrirFicha(null));
+    $('#bib-grupos').addEventListener('click', e => this.acaoNaLista(e));
+
+    const form = $('#form-jogo');
+    form.addEventListener('submit', e => this.salvar(e));
+    $('[data-cancelar]', form).addEventListener('click', () => fecharFicha(form));
+    $('#jogo-imagem').addEventListener('change', e => this.escolherImagem(e));
+    $('#jogo-remover-imagem').addEventListener('click', () => {
+      this.imagem = { nova: null, remover: true };
+      this.mostrarCapa('');
+    });
+  },
+
+  renderizar() {
+    preencherSelect($('#bib-filtro-status'), GRUPOS_STATUS.map(g => ({ valor: g.titulo, rotulo: g.titulo })), 'Todos os status');
+    preencherSelect($('#bib-filtro-plataforma'), Consultas.plataformasConhecidas(), 'Todas as plataformas');
+    preencherSelect($('#jogo-status'), estado.constantes.status);
+    this.renderizarLista();
+  },
+
+  renderizarLista() {
+    const busca = $('#bib-busca').value.trim().toLowerCase();
+    const fGrupo = $('#bib-filtro-status').value;
+    const fPlat = $('#bib-filtro-plataforma').value;
+    const fPossui = $('#bib-filtro-possui').value;
+    const minutos = Consultas.minutosPorJogo();
+    const notas = Consultas.notasPorJogo();
+
+    const visiveis = Consultas.jogosOrdenados().filter(j =>
+      (!busca || j.nome.toLowerCase().includes(busca)) &&
+      (!fPlat || Consultas.plataformasDe(j).includes(fPlat)) &&
+      (!fPossui || j.possui === fPossui));
+
+    const plataformas = new Set(estado.jogos.flatMap(j => Consultas.plataformasDe(j)));
+    const filtrando = busca || fGrupo || fPlat || fPossui;
+    $('#bib-contagem').textContent = !estado.jogos.length ? '' : filtrando
+      ? `Mostrando ${visiveis.filter(j => !fGrupo || GRUPOS_STATUS.find(g => g.titulo === fGrupo).status.includes(j.status)).length} de ${plural(estado.jogos.length, 'jogo')}`
+      : `${plural(estado.jogos.length, 'jogo')} em ${plural(plataformas.size, 'plataforma')}`;
+
+    if (!estado.jogos.length) {
+      $('#bib-grupos').innerHTML = vazio('Sua biblioteca ainda está em branco. Use "Anotar jogo novo" para começar.');
+      return;
+    }
+
+    const html = GRUPOS_STATUS
+      .filter(g => !fGrupo || g.titulo === fGrupo)
+      .map(g => {
+        const jogos = visiveis.filter(j => g.status.includes(j.status));
+        if (!jogos.length) return '';
+        return `<section class="grupo" aria-label="${esc(g.titulo)}">
+          <h3>${esc(g.titulo)} <span class="qtd">${jogos.length}</span></h3>
+          ${jogos.map(j => this.entrada(j, minutos[j.id], notas[j.id])).join('')}
+        </section>`;
+      }).join('');
+    $('#bib-grupos').innerHTML = html || vazio('Nenhum jogo com esses filtros.');
+  },
+
+  entrada(j, min, nota) {
+    const classe = { 'Jogando': 'jogando', 'Zerado': 'zerado', 'Platinado': 'platinado', 'Na fila': 'na-fila', 'Abandonado': 'abandonado' }[j.status] || '';
+    return `<article class="entrada-jogo ${classe}">
+      ${capaHtml(j)}
+      <div class="entrada-info">
+        <h4 class="nome">${esc(j.nome)}${j.status === 'Abandonado' ? ' <span class="so-leitor">(abandonado)</span>' : ''}</h4>
+        ${j.status === 'Platinado' ? '<p class="nota-mao ouro">platinado!</p>' : ''}
+        ${j.observacoes ? `<p class="nota-mao">${esc(j.observacoes)}</p>` : ''}
+      </div>
+      <div class="entrada-plat">${esc(Consultas.plataformasDe(j).join(', ') || '–')}${j.possui === 'Não' ? '<span class="nota-mao">ainda não tenho</span>' : ''}</div>
+      <div class="entrada-tempo num">${min ? formatarDuracao(min) : '<span class="suave">não comecei</span>'}</div>
+      <div class="entrada-nota num">${nota ? `<strong>${formatarNota(nota.media)}</strong>${nota.qtd > 1 ? ` <small>(${nota.qtd})</small>` : ''}` : '<span class="suave">–</span>'}</div>
+      <div class="entrada-acoes">
+        <button type="button" class="botao-texto" data-acao="avaliar" data-id="${esc(j.id)}">Avaliar</button>
+        <button type="button" class="botao-texto" data-acao="editar" data-id="${esc(j.id)}">Editar</button>
+        <button type="button" class="botao-texto perigo" data-acao="excluir" data-id="${esc(j.id)}">Excluir</button>
+      </div>
+    </article>`;
+  },
+
+  async acaoNaLista(e) {
+    const botao = e.target.closest('[data-acao]');
+    if (!botao) return;
+    const jogo = estado.jogoPorId[botao.dataset.id];
+    if (botao.dataset.acao === 'editar') this.abrirFicha(jogo);
+    if (botao.dataset.acao === 'avaliar') { irPara('reviews'); Paginas.reviews.abrirFicha(null, jogo.id); }
+    if (botao.dataset.acao === 'excluir' && confirm(`Excluir "${jogo.nome}" da biblioteca?`)) {
+      await executar('excluirJogo', [jogo.id], 'Jogo excluído.');
+    }
+  },
+
+  abrirFicha(jogo) {
+    const form = $('#form-jogo');
+    form.reset();
+    campo(form, 'id').value = '';
+    this.imagem = { nova: null, remover: false };
+    this.mostrarCapa(jogo && jogo.imagem_id ? urlImagem(jogo.imagem_id, 300) : '');
+    $('[data-titulo]', form).textContent = jogo ? `Editando ${jogo.nome}` : 'Jogo novo';
+
+    // Suas plataformas + as que o jogo já tinha (se uma saiu da aba, continua aparecendo neste jogo)
+    const marcadas = Consultas.plataformasDe(jogo);
+    const opcoes = [...new Set([...estado.plataformas, ...marcadas])];
+    $('#jogo-plataformas').innerHTML = opcoes.length
+      ? opcoes.map(p => `<label class="marcacao"><input type="checkbox" value="${esc(p)}" ${marcadas.includes(p) ? 'checked' : ''}><span>${esc(p)}</span></label>`).join('')
+      : '<span class="suave">Nenhuma plataforma cadastrada. Adicione na aba "Plataformas" da planilha e recarregue a página.</span>';
+
+    if (jogo) definirCampos(form, { id: jogo.id, nome: jogo.nome, status: jogo.status, possui: jogo.possui, observacoes: jogo.observacoes });
+    else campo(form, 'status').value = 'Na fila';
+    abrirFicha(form);
+    campo(form, 'nome').focus({ preventScroll: true });
+  },
+
+  mostrarCapa(src) {
+    $('#jogo-capa-preview').innerHTML = src
+      ? `<img src="${esc(src)}" alt="Capa escolhida" referrerpolicy="no-referrer">`
+      : '<span>sem capa</span>';
+    $('#jogo-remover-imagem').hidden = !src;
+  },
+
+  async escolherImagem(e) {
+    const arquivo = e.target.files[0];
+    e.target.value = '';
+    if (!arquivo) return;
+    if (!arquivo.type.startsWith('image/')) { avisar('Escolha um arquivo de imagem.', true); return; }
+    if (!estado.ajustes.pasta_drive_id) { avisar('Escolha primeiro a pasta do Drive na página Ajustes.', true); return; }
+    try {
+      const dataUrl = await redimensionarImagem(arquivo, 800);
+      this.imagem = { nova: { base64: dataUrl.split(',')[1], mimeType: 'image/jpeg' }, remover: false };
+      this.mostrarCapa(dataUrl);
+    } catch (erro) {
+      avisar('Não consegui ler essa imagem. Tente outro arquivo JPG, PNG ou WEBP.', true);
+    }
+  },
+
+  async salvar(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const dados = lerFormulario(form);
+    dados.plataformas = $$('#jogo-plataformas input:checked').map(i => i.value);
+    dados.imagem = this.imagem.nova;
+    dados.remover_imagem = this.imagem.remover;
+    if (await executar('salvarJogo', [dados], dados.id ? 'Jogo atualizado.' : 'Jogo anotado.')) fecharFicha(form);
+  }
+};
+</script>

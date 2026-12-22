@@ -1,0 +1,12 @@
+{
+  "name": "diario-de-jogos",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Diário de jogos: web app em Google Apps Script com Google Sheets como banco de dados",
+  "scripts": {
+    "test": "node --test",
+    "preview": "node testes/preview/gerar.js",
+    "preview:vazio": "node testes/preview/gerar.js --vazio",
+    "fluxo": "node testes/preview/gerar.js --fluxo"
+  }
+}

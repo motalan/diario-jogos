@@ -1,0 +1,474 @@
+<script>
+/* =====================================================================
+   js_componentes — peças reutilizáveis:
+   capas · dica flutuante · seletores de data/hora · estrelas · editor de texto
+   ===================================================================== */
+
+// ---------- Capas (imagens no Drive) ----------
+function urlImagem(id, largura) {
+  return `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w${largura}`;
+}
+function urlImagemReserva(id, largura) {
+  return `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${largura}`;
+}
+function capaHtml(jogo, classe = '') {
+  if (jogo && jogo.imagem_id) {
+    return `<span class="capa ${classe}"><img src="${esc(urlImagem(jogo.imagem_id, 160))}" alt="" loading="lazy"
+      referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${esc(urlImagemReserva(jogo.imagem_id, 160))}'"></span>`;
+  }
+  return `<span class="capa sem-imagem ${classe}" aria-hidden="true">${esc(jogo ? jogo.nome.charAt(0).toUpperCase() : '?')}</span>`;
+}
+
+/** Reduz a imagem no navegador (máx. `max` px no maior lado) e converte para JPEG. */
+function redimensionarImagem(arquivo, max) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(arquivo);
+    const img = new Image();
+    img.onload = () => {
+      const escala = Math.min(1, max / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * escala);
+      canvas.height = Math.round(img.height * escala);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff'; // fundo branco para PNGs transparentes
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Imagem inválida')); };
+    img.src = url;
+  });
+}
+
+// ---------- Dica flutuante (hover dos gráficos e do calendário) ----------
+const Dica = {
+  el: null,
+  iniciar() {
+    this.el = document.createElement('div');
+    this.el.className = 'dica-flutuante';
+    this.el.hidden = true;
+    document.body.appendChild(this.el);
+    document.addEventListener('mouseover', e => {
+      const alvo = e.target.closest('[data-dica]');
+      if (!alvo) { this.el.hidden = true; return; }
+      this.el.textContent = alvo.dataset.dica;
+      this.el.hidden = false;
+      const r = alvo.getBoundingClientRect();
+      const largura = this.el.offsetWidth;
+      const esquerda = Math.max(8, Math.min(r.left + r.width / 2 - largura / 2, document.documentElement.clientWidth - largura - 8));
+      this.el.style.left = `${esquerda + window.scrollX}px`;
+      this.el.style.top = `${r.top + window.scrollY - this.el.offsetHeight - 8}px`;
+    });
+  }
+};
+
+// ---------- Seletores de data e hora ----------
+// Substituem os nativos do navegador, que não aceitam o visual do app.
+// Campo de data: mostra dd/mm/aaaa, mas .value lê e grava AAAA-MM-DD (o resto do código não precisa saber).
+const VALOR_NATIVO = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+const seletor = { pop: null, input: null, tipo: null, ano: 0, mes: 0 };
+
+function isoDeExibicao(texto) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(texto || '');
+  const iso = m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+  return isoValido(iso) ? iso : '';
+}
+/** "930" -> "09:30", "21" -> "21:00", "9:5" -> "09:05". */
+function normalizarHora(texto) {
+  const t = (texto || '').trim();
+  if (!t) return '';
+  let h, m;
+  if (t.includes(':')) [h, m] = t.split(':');
+  else {
+    const d = t.replace(/\D/g, '');
+    if (d.length <= 2) { h = d; m = '0'; } else { h = d.slice(0, d.length - 2); m = d.slice(-2); }
+  }
+  const r = `${String(Number(h)).padStart(2, '0')}:${String(Number(m || 0)).padStart(2, '0')}`;
+  return horaValida(r) ? r : t;
+}
+
+function prepararSeletores() {
+  seletor.pop = document.createElement('div');
+  seletor.pop.className = 'seletor-pop';
+  seletor.pop.hidden = true;
+  seletor.pop.setAttribute('role', 'dialog');
+  document.body.appendChild(seletor.pop);
+  seletor.pop.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
+  seletor.pop.addEventListener('click', cliqueNoSeletor);
+
+  $$('[data-seletor]').forEach(input => {
+    const tipo = input.dataset.seletor;
+    input.autocomplete = 'off';
+    input.inputMode = 'numeric';
+    input.maxLength = tipo === 'data' ? 10 : 5;
+    input.placeholder = input.placeholder || (tipo === 'data' ? 'dd/mm/aaaa' : 'hh:mm');
+    input.classList.add('campo-seletor', tipo === 'data' ? 'campo-data' : 'campo-hora');
+
+    if (tipo === 'data') {
+      Object.defineProperty(input, 'value', {
+        configurable: true,
+        get() { return isoDeExibicao(VALOR_NATIVO.get.call(this)); },
+        set(v) {
+          VALOR_NATIVO.set.call(this, isoValido(v) ? formatarData(v) : (v || ''));
+          this.classList.remove('invalido');
+          this.setCustomValidity('');
+        }
+      });
+    }
+
+    input.addEventListener('input', e => {
+      if (e.detail === 'seletor') return;
+      const bruto = VALOR_NATIVO.get.call(input);
+      if (tipo === 'data') {
+        const d = bruto.replace(/\D/g, '').slice(0, 8);
+        const novo = [d.slice(0, 2), d.slice(2, 4), d.slice(4, 8)].filter(Boolean).join('/');
+        if (novo !== bruto) VALOR_NATIVO.set.call(input, novo);
+      } else if (!bruto.includes(':')) {
+        const d = bruto.replace(/\D/g, '').slice(0, 4);
+        const novo = d.length > 2 ? `${d.slice(0, 2)}:${d.slice(2)}` : d;
+        if (novo !== bruto) VALOR_NATIVO.set.call(input, novo);
+      }
+      input.classList.remove('invalido');
+      input.setCustomValidity('');
+      if (seletor.input === input) renderizarSeletor();
+    });
+    input.addEventListener('blur', () => validarCampoSeletor(input));
+    input.addEventListener('focus', () => abrirSeletor(input));
+    input.addEventListener('click', () => abrirSeletor(input));
+    input.addEventListener('keydown', e => {
+      if (['Escape', 'Tab', 'Enter'].includes(e.key)) fecharSeletor();
+      if (e.key === 'ArrowDown' && seletor.input !== input) { e.preventDefault(); abrirSeletor(input); }
+    });
+  });
+
+  document.addEventListener('mousedown', e => {
+    if (seletor.input && !seletor.pop.contains(e.target) && e.target !== seletor.input) fecharSeletor();
+  });
+  document.addEventListener('focusin', e => {
+    if (seletor.input && e.target !== seletor.input && !seletor.pop.contains(e.target)) fecharSeletor();
+  });
+  window.addEventListener('resize', () => { if (seletor.input) posicionarSeletor(); });
+}
+
+function validarCampoSeletor(input) {
+  const bruto = VALOR_NATIVO.get.call(input).trim();
+  let ok;
+  if (input.dataset.seletor === 'hora') {
+    const normal = normalizarHora(bruto);
+    if (normal !== bruto) { VALOR_NATIVO.set.call(input, normal); dispararMudanca(input); }
+    ok = !normal || horaValida(normal);
+    input.setCustomValidity(ok ? '' : 'Use o formato hh:mm (ex.: 21:30).');
+  } else {
+    ok = !bruto || !!isoDeExibicao(bruto);
+    input.setCustomValidity(ok ? '' : 'Use uma data válida no formato dd/mm/aaaa.');
+  }
+  input.classList.toggle('invalido', !ok);
+}
+function dispararMudanca(input) {
+  input.dispatchEvent(new CustomEvent('input', { bubbles: true, detail: 'seletor' }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+function abrirSeletor(input) {
+  if (seletor.input === input) return;
+  seletor.input = input;
+  seletor.tipo = input.dataset.seletor;
+  if (seletor.tipo === 'data') {
+    const base = input.value ? dataDeIso(input.value) : new Date();
+    seletor.ano = base.getFullYear();
+    seletor.mes = base.getMonth();
+  }
+  seletor.pop.hidden = false;
+  renderizarSeletor();
+  posicionarSeletor();
+  if (seletor.tipo === 'hora') {
+    $$('.hora-lista', seletor.pop).forEach(lista => {
+      const sel = $('.selecionado', lista);
+      lista.scrollTop = sel ? sel.offsetTop - lista.clientHeight / 2 + sel.offsetHeight / 2 : 0;
+    });
+  }
+}
+function fecharSeletor() {
+  if (!seletor.input) return;
+  seletor.pop.hidden = true;
+  seletor.input = null;
+}
+function posicionarSeletor() {
+  const r = seletor.input.getBoundingClientRect();
+  const { offsetWidth: largura, offsetHeight: altura } = seletor.pop;
+  const esquerda = Math.max(8, Math.min(r.left, document.documentElement.clientWidth - largura - 8));
+  let topo = r.bottom + 6;
+  if (topo + altura > window.innerHeight && r.top - altura - 6 > 0) topo = r.top - altura - 6;
+  seletor.pop.style.left = `${esquerda + window.scrollX}px`;
+  seletor.pop.style.top = `${topo + window.scrollY}px`;
+}
+function renderizarSeletor() {
+  if (seletor.tipo === 'data') renderizarCalendario(); else renderizarListaHoras();
+}
+function renderizarCalendario() {
+  const selecionado = seletor.input.value;
+  const hoje = hojeISO();
+  const { ano, mes } = seletor;
+  const inicio = new Date(ano, mes, 1 - new Date(ano, mes, 1).getDay());
+  let dias = '';
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + i);
+    const iso = isoDeData(d);
+    const classes = ['dia'];
+    if (d.getMonth() !== mes) classes.push('fora');
+    if (iso === hoje) classes.push('hoje');
+    if (iso === selecionado) classes.push('selecionado');
+    dias += `<button type="button" class="${classes.join(' ')}" data-iso="${iso}"
+      aria-label="${d.getDate()} de ${MESES_LONGOS[d.getMonth()]} de ${d.getFullYear()}"
+      ${iso === selecionado ? 'aria-pressed="true"' : ''}>${d.getDate()}</button>`;
+  }
+  seletor.pop.innerHTML = `
+    <div class="cal-topo">
+      <button type="button" class="cal-nav" data-nav="-12" aria-label="Ano anterior">«</button>
+      <button type="button" class="cal-nav" data-nav="-1" aria-label="Mês anterior">‹</button>
+      <span class="cal-titulo">${capitalizar(MESES_LONGOS[mes])} de ${ano}</span>
+      <button type="button" class="cal-nav" data-nav="1" aria-label="Próximo mês">›</button>
+      <button type="button" class="cal-nav" data-nav="12" aria-label="Próximo ano">»</button>
+    </div>
+    <div class="cal-semana">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(d => `<span>${d}</span>`).join('')}</div>
+    <div class="cal-dias">${dias}</div>
+    <div class="seletor-rodape">
+      <button type="button" class="botao-texto" data-acao="limpar">Limpar</button>
+      <button type="button" class="botao-texto" data-acao="hoje">Hoje</button>
+    </div>`;
+}
+function renderizarListaHoras() {
+  const atual = normalizarHora(VALOR_NATIVO.get.call(seletor.input));
+  const [hSel, mSel] = horaValida(atual) ? atual.split(':') : ['', ''];
+  const lista = (qtd, sel, col) => Array.from({ length: qtd }, (_, i) => {
+    const v = String(i).padStart(2, '0');
+    return `<button type="button" class="opcao-hora ${v === sel ? 'selecionado' : ''}" data-${col}="${v}">${v}</button>`;
+  }).join('');
+  seletor.pop.innerHTML = `
+    <div class="hora-colunas">
+      <div class="hora-coluna"><div class="hora-titulo">Hora</div><div class="hora-lista">${lista(24, hSel, 'h')}</div></div>
+      <div class="hora-coluna"><div class="hora-titulo">Minuto</div><div class="hora-lista">${lista(60, mSel, 'm')}</div></div>
+    </div>
+    <div class="seletor-rodape">
+      <button type="button" class="botao-texto" data-acao="agora">Agora</button>
+      <button type="button" class="botao" data-acao="ok">OK</button>
+    </div>`;
+}
+function definirValorSeletor(valor, fechar) {
+  const input = seletor.input;
+  if (seletor.tipo === 'data') input.value = valor; else VALOR_NATIVO.set.call(input, valor);
+  input.classList.remove('invalido');
+  input.setCustomValidity('');
+  dispararMudanca(input);
+  if (fechar) fecharSeletor();
+}
+function cliqueNoSeletor(e) {
+  const botao = e.target.closest('button');
+  if (!botao || !seletor.input) return;
+  const { nav, iso, acao, h, m } = botao.dataset;
+  if (nav) {
+    const d = new Date(seletor.ano, seletor.mes + Number(nav), 1);
+    seletor.ano = d.getFullYear();
+    seletor.mes = d.getMonth();
+    renderizarCalendario();
+    posicionarSeletor();
+    return;
+  }
+  if (iso) return definirValorSeletor(iso, true);
+  if (acao === 'hoje') return definirValorSeletor(hojeISO(), true);
+  if (acao === 'limpar') return definirValorSeletor('', true);
+  if (acao === 'ok') return fecharSeletor();
+  if (acao === 'agora') {
+    const agora = new Date();
+    return definirValorSeletor(`${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`, true);
+  }
+  // Escolher a hora mantém aberto (para escolher o minuto); escolher o minuto fecha
+  const atual = normalizarHora(VALOR_NATIVO.get.call(seletor.input));
+  const [hAtual, mAtual] = horaValida(atual) ? atual.split(':') : ['00', '00'];
+  if (h) {
+    definirValorSeletor(`${h}:${mAtual}`, false);
+    $$('[data-h]', seletor.pop).forEach(b => b.classList.toggle('selecionado', b.dataset.h === h));
+    $$('[data-m]', seletor.pop).forEach(b => b.classList.toggle('selecionado', b.dataset.m === mAtual));
+  }
+  if (m) definirValorSeletor(`${hAtual}:${m}`, true);
+}
+
+// ---------- Estrelas (10 estrelas; cada uma = 1 ponto, meia estrela = 0,5) ----------
+const SVG_ESTRELA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.94 6.1 6.66.88-4.87 4.62 1.22 6.6L12 17.5l-5.95 3.2 1.22-6.6L2.4 9.48l6.66-.88z"/></svg>';
+
+function estrelasHtml(qtd = 10) {
+  return Array.from({ length: qtd }, () =>
+    `<span class="estrela"><span class="vazia">${SVG_ESTRELA}</span><span class="cheia">${SVG_ESTRELA}</span></span>`).join('');
+}
+function pintarEstrelas(grupo, valor) {
+  [...grupo.children].forEach((estrela, i) => {
+    estrela.querySelector('.cheia').style.width = `${Math.max(0, Math.min(1, valor - i)) * 100}%`;
+  });
+}
+/** Estrelas só para leitura (lista de reviews). */
+function estrelasLeitura(valor) {
+  const pct = n => `${Math.max(0, Math.min(1, valor - n)) * 100}%`;
+  return `<span class="estrelas leitura" role="img" aria-label="${formatarNota(valor)} de 10">${
+    Array.from({ length: 10 }, (_, i) => `<span class="estrela"><span class="vazia">${SVG_ESTRELA}</span><span class="cheia" style="width:${pct(i)}">${SVG_ESTRELA}</span></span>`).join('')}</span>`;
+}
+
+/**
+ * Liga um grupo de estrelas a um <input type="hidden">.
+ * Clique na metade esquerda = x,5; na direita = ponto cheio. Setas do teclado mudam de meio em meio.
+ */
+function ligarEstrelas(grupo, input) {
+  const valorDoPonteiro = e => {
+    const estrela = e.target.closest('.estrela');
+    if (!estrela) return null;
+    const ret = estrela.getBoundingClientRect();
+    return [...grupo.children].indexOf(estrela) + ((e.clientX - ret.left) < ret.width / 2 ? 0.5 : 1);
+  };
+  const definir = v => { input.value = v; input.dispatchEvent(new Event('input', { bubbles: true })); };
+  grupo.addEventListener('click', e => { const v = valorDoPonteiro(e); if (v != null) definir(v); });
+  grupo.addEventListener('mousemove', e => {
+    const v = valorDoPonteiro(e);
+    if (v != null) { pintarEstrelas(grupo, v); grupo.classList.add('previa-hover'); }
+  });
+  grupo.addEventListener('mouseleave', () => { grupo.classList.remove('previa-hover'); pintarEstrelas(grupo, Number(input.value) || 0); });
+  grupo.addEventListener('keydown', e => {
+    const atual = Number(input.value) || 0;
+    const passos = { ArrowRight: 0.5, ArrowUp: 0.5, ArrowLeft: -0.5, ArrowDown: -0.5 };
+    let novo = null;
+    if (e.key in passos) novo = Math.min(10, Math.max(0.5, atual + passos[e.key]));
+    if (e.key === 'Home') novo = 0.5;
+    if (e.key === 'End') novo = 10;
+    if (novo != null) { e.preventDefault(); definir(novo); }
+  });
+}
+function sincronizarEstrelas(grupo, valor) {
+  pintarEstrelas(grupo, Number(valor) || 0);
+  grupo.setAttribute('aria-valuenow', valor || 0);
+  grupo.setAttribute('aria-valuetext', valor ? `${formatarNota(valor)} de 10` : 'sem nota');
+}
+
+// ---------- Editor de texto formatado ----------
+try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) { /* sem suporte */ }
+
+/** Cria um editor (negrito, itálico, sublinhado, listas e links) dentro de `raiz`. */
+function criarEditorRico(raiz, { rotulo, placeholder }) {
+  const id = raiz.id;
+  raiz.classList.add('campo-rico');
+  raiz.innerHTML = `
+    <span class="rotulo" id="${id}-rotulo">${esc(rotulo)}</span>
+    <div class="editor">
+      <div class="barra-editor" role="toolbar" aria-label="Formatação: ${esc(rotulo)}">
+        <button type="button" data-cmd="bold" title="Negrito (Ctrl+B)" aria-label="Negrito"><strong>B</strong></button>
+        <button type="button" data-cmd="italic" title="Itálico (Ctrl+I)" aria-label="Itálico"><em>I</em></button>
+        <button type="button" data-cmd="underline" title="Sublinhado (Ctrl+U)" aria-label="Sublinhado"><u>U</u></button>
+        <span class="separador"></span>
+        <button type="button" data-cmd="insertUnorderedList" title="Lista com marcadores">Tópicos</button>
+        <button type="button" data-cmd="insertOrderedList" title="Lista numerada">Numerada</button>
+        <span class="separador"></span>
+        <button type="button" data-cmd="link" title="Inserir link (Ctrl+K)">Link</button>
+        <button type="button" data-cmd="unlink" title="Remover link da seleção">Tirar link</button>
+      </div>
+      <div class="barra-link" hidden>
+        <input type="text" class="link-url" placeholder="Cole o endereço (ex.: https://...)" aria-label="Endereço do link">
+        <button type="button" class="botao" data-link="aplicar">Aplicar</button>
+        <button type="button" class="botao-texto" data-link="cancelar">Cancelar</button>
+      </div>
+      <div class="area-editor texto-rico" contenteditable="true" role="textbox" aria-multiline="true"
+           aria-labelledby="${id}-rotulo" data-placeholder="${esc(placeholder)}"></div>
+    </div>`;
+
+  const area = $('.area-editor', raiz), barra = $('.barra-editor', raiz);
+  const barraLink = $('.barra-link', raiz), campoUrl = $('.link-url', raiz);
+  let faixaSalva = null;
+
+  const salvarSelecao = () => {
+    const sel = window.getSelection();
+    faixaSalva = sel.rangeCount && area.contains(sel.getRangeAt(0).commonAncestorContainer) ? sel.getRangeAt(0).cloneRange() : null;
+  };
+  const restaurarSelecao = () => {
+    area.focus();
+    if (!faixaSalva) return;
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(faixaSalva);
+  };
+  const linkNaSelecao = () => {
+    const sel = window.getSelection();
+    if (!sel.rangeCount) return null;
+    for (let no = sel.getRangeAt(0).commonAncestorContainer; no && no !== area; no = no.parentNode) {
+      if (no.nodeName === 'A') return no;
+    }
+    return null;
+  };
+  const atualizarBotoes = () => {
+    ['bold', 'italic', 'underline', 'insertUnorderedList', 'insertOrderedList'].forEach(cmd => {
+      let ativo = false;
+      try { ativo = document.queryCommandState(cmd); } catch (e) { /* ignora */ }
+      $(`[data-cmd="${cmd}"]`, barra).classList.toggle('ativo', ativo);
+    });
+    $('[data-cmd="link"]', barra).classList.toggle('ativo', !!linkNaSelecao());
+  };
+  const abrirBarraLink = () => {
+    salvarSelecao();
+    const link = linkNaSelecao();
+    campoUrl.value = link ? link.getAttribute('href') : '';
+    barraLink.hidden = false;
+    campoUrl.focus();
+  };
+  const fecharBarraLink = () => { barraLink.hidden = true; campoUrl.value = ''; };
+  const aplicarLink = () => {
+    let url = campoUrl.value.trim();
+    if (!url) { fecharBarraLink(); restaurarSelecao(); return; }
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = 'https://' + url;
+    if (!urlSegura(url)) { avisar('Use um endereço que comece com http://, https:// ou mailto:', true); return; }
+    restaurarSelecao();
+    const existente = linkNaSelecao();
+    if (existente) existente.setAttribute('href', url);
+    else if (faixaSalva && !faixaSalva.collapsed) document.execCommand('createLink', false, url);
+    else document.execCommand('insertHTML', false, `<a href="${esc(url)}">${esc(url)}</a>&nbsp;`);
+    fecharBarraLink();
+    atualizarBotoes();
+  };
+
+  barra.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
+  barra.addEventListener('click', e => {
+    const botao = e.target.closest('button[data-cmd]');
+    if (!botao) return;
+    const cmd = botao.dataset.cmd;
+    if (cmd === 'link') { abrirBarraLink(); return; }
+    area.focus();
+    if (cmd === 'unlink') {
+      const link = linkNaSelecao();
+      if (link) {
+        const faixa = document.createRange();
+        faixa.selectNodeContents(link);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(faixa);
+      }
+    }
+    document.execCommand(cmd, false, null);
+    atualizarBotoes();
+  });
+  $('[data-link="aplicar"]', barraLink).addEventListener('click', aplicarLink);
+  $('[data-link="cancelar"]', barraLink).addEventListener('click', () => { fecharBarraLink(); restaurarSelecao(); });
+  campoUrl.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); aplicarLink(); }
+    if (e.key === 'Escape') { e.preventDefault(); fecharBarraLink(); restaurarSelecao(); }
+  });
+  area.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); abrirBarraLink(); }
+  });
+  area.addEventListener('paste', e => { // cola sempre como texto puro
+    e.preventDefault();
+    document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text/plain'));
+  });
+  area.addEventListener('click', e => { if (e.target.closest('a')) e.preventDefault(); });
+  document.addEventListener('selectionchange', () => { if (document.activeElement === area) atualizarBotoes(); });
+
+  return {
+    area,
+    obterHtml: () => sanitizarHtml(area.innerHTML),
+    definirHtml: html => { area.innerHTML = comentarioParaHtml(html); fecharBarraLink(); }
+  };
+}
+</script>

@@ -1,0 +1,172 @@
+<style>
+/* =====================================================================
+   css_base — identidade "Diário de jogos": papel quadriculado, tinta azul,
+   margem vermelha e anotações à mão. Tokens, tipografia, botões e campos.
+   ===================================================================== */
+:root {
+  --papel: #EEF1F4;
+  --papel-claro: #F7F8FA;
+  --grade: rgba(40, 70, 140, .07);
+  --tinta: #1C2E5A;
+  --tinta-10: rgba(28, 46, 90, .10);
+  --tinta-18: rgba(28, 46, 90, .18);
+  --tinta-35: rgba(28, 46, 90, .35);
+  --lapis: #5A6480;
+  --margem: #C8323C;
+  --vermelho: #B02A33;
+  --verde: #1F7A5A;
+  --ouro: #8F6300;
+  --margem-x: 132px;
+  --fonte: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fonte-mao: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; color: var(--tinta); font: 16px/1.55 var(--fonte);
+  background-color: var(--papel);
+  background-image: linear-gradient(var(--grade) 1px, transparent 1px), linear-gradient(90deg, var(--grade) 1px, transparent 1px);
+  background-size: 24px 24px;
+  min-height: 100vh;
+}
+/* a linha vermelha da margem do caderno */
+body::before {
+  content: ''; position: fixed; top: 0; bottom: 0; left: var(--margem-x);
+  width: 2px; background: var(--margem); opacity: .55; pointer-events: none;
+}
+::selection { background: rgba(28, 46, 90, .18); }
+:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+
+.folha { max-width: 1240px; padding: 34px 56px 80px calc(var(--margem-x) + 36px); }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pular { position: absolute; left: -999px; top: 8px; background: var(--tinta); color: var(--papel); padding: 8px 14px; z-index: 100; }
+.pular:focus { left: calc(var(--margem-x) + 12px); }
+
+/* ---------- Cabeçalho e navegação ---------- */
+.topo { display: flex; align-items: baseline; justify-content: space-between; gap: 12px 28px; flex-wrap: wrap; margin-bottom: 38px; }
+.titulo { font-size: 2.1rem; line-height: 1.1; margin: 0; letter-spacing: -.01em; }
+#abas { display: flex; gap: 4px 24px; flex-wrap: wrap; }
+#abas button {
+  font: inherit; color: var(--lapis); background: none; border: 0; padding: 2px 0;
+  cursor: pointer; border-bottom: 2px solid transparent;
+}
+#abas button:hover { color: var(--tinta); }
+#abas button.atual { color: var(--tinta); font-weight: 700; border-bottom-color: var(--tinta); }
+
+/* ---------- Texto ---------- */
+h2, h3, h4 { margin: 0; line-height: 1.25; }
+.bloco h3, .grupo h3, .mes-sessoes h3, .ficha h3 { font-size: 1.15rem; margin-bottom: 14px; }
+.qtd { font-weight: 400; color: var(--lapis); font-size: 1rem; margin-left: 6px; }
+.suave { color: var(--lapis); }
+.dica { color: var(--lapis); font-size: .9rem; margin: 6px 0 12px; }
+.num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.centro { text-align: center; }
+.vazio { color: var(--lapis); font-style: italic; margin: 8px 0 24px; }
+.nota-mao { font-family: var(--fonte-mao); font-weight: 500; color: var(--lapis); font-size: 1.25rem; line-height: 1.15; margin: 0; }
+.nota-mao.ouro { color: var(--ouro); font-weight: 700; }
+
+/* anotações na margem esquerda */
+.com-margem { position: relative; }
+.margem {
+  position: absolute; right: calc(100% + 50px); width: calc(var(--margem-x) - 30px);
+  text-align: right; top: 2px; margin: 0;
+}
+
+/* ---------- Botões ---------- */
+.botao {
+  font: inherit; font-weight: 700; color: var(--papel); background: var(--tinta);
+  border: 0; border-radius: 3px; padding: 8px 16px; cursor: pointer; white-space: nowrap;
+}
+.botao:hover { background: #263d75; }
+.botao-texto {
+  font: inherit; color: var(--tinta); background: none; border: 0; padding: 4px 2px; cursor: pointer;
+  text-decoration: underline; text-decoration-color: var(--tinta-35); text-underline-offset: 3px;
+}
+.botao-texto:hover { text-decoration-color: currentColor; }
+.botao-texto.perigo { color: var(--vermelho); text-decoration-color: rgba(176, 42, 51, .35); }
+.botao-inline {
+  font: inherit; color: var(--tinta); background: none; border: 0; padding: 0; cursor: pointer;
+  border-bottom: 1.5px dashed var(--lapis);
+}
+.botao-inline:hover { border-bottom-style: solid; }
+
+/* ---------- Campos (sublinhados, como escrever na linha do caderno) ---------- */
+.campo { display: flex; flex-direction: column; gap: 2px; margin: 0 0 14px; min-width: 0; border: 0; padding: 0; }
+.rotulo { color: var(--lapis); font-size: .88rem; }
+fieldset.campo > legend { padding: 0; margin-bottom: 6px; }
+.campo-linha, select {
+  font: inherit; color: var(--tinta); background: transparent;
+  border: 0; border-bottom: 1.5px solid var(--tinta-35); border-radius: 0;
+  padding: 6px 2px; width: 100%;
+}
+textarea.campo-linha { resize: vertical; line-height: 1.5; }
+.campo-linha::placeholder { color: #8890A6; }
+.campo-linha:focus, select:focus { outline: none; border-bottom-color: var(--tinta); background: rgba(255, 255, 255, .55); }
+.campo-linha:focus-visible, select:focus-visible { box-shadow: 0 2px 0 var(--tinta); }
+select {
+  appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 24px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%231C2E5A' stroke-width='1.6'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 4px center; background-size: 11px;
+}
+select:focus { background-color: rgba(255, 255, 255, .55); }
+input[type=checkbox], input[type=radio] { accent-color: var(--tinta); width: 16px; height: 16px; margin: 0; }
+
+/* select e campo dentro de uma frase ("Mostrando o ano de 2026") */
+.select-inline, .campo-inline {
+  width: auto; display: inline-block; font: inherit; color: var(--tinta);
+  border-bottom: 1.5px dashed var(--lapis); padding: 0 20px 0 0; background-position: right 2px center;
+}
+.campo-inline { width: 7.4em; padding-right: 0; background-image: none; }
+
+.linha-campos { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.linha-campos > .campo { flex: 1 1 140px; }
+.linha-campos > .campo.largo { flex: 3 1 240px; }
+
+/* ---------- Ficha (formulário aberto na página) ---------- */
+.ficha {
+  background: var(--papel-claro); border: 1px solid var(--tinta-18); border-radius: 2px;
+  padding: 20px 24px 18px; margin: 0 0 34px; max-width: 980px;
+}
+.ficha-acoes { display: flex; justify-content: flex-end; align-items: center; gap: 18px; margin-top: 8px; }
+
+/* ---------- Barra de ações (filtros + botão principal) ---------- */
+.barra-acoes { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-end; margin: -10px 0 14px; }
+.barra-acoes select, .barra-acoes .busca { width: auto; min-width: 150px; }
+.barra-acoes .busca { flex: 0 1 240px; }
+.barra-acoes .botao { margin-left: auto; }
+.contagem { color: var(--lapis); margin: 0 0 26px; font-size: .95rem; }
+
+/* ---------- Aviso e carregamento ---------- */
+.aviso {
+  position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 12px); z-index: 90;
+  background: var(--tinta); color: var(--papel); padding: 10px 18px; border-radius: 3px;
+  max-width: min(560px, 92vw); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+}
+.aviso.visivel { opacity: 1; transform: translate(-50%, 0); }
+.aviso.erro { background: var(--vermelho); }
+.barra-carregando { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 95; overflow: hidden; visibility: hidden; }
+.barra-carregando::after {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 30%; background: var(--tinta);
+  animation: correr 1.1s ease-in-out infinite;
+}
+body.ocupado .barra-carregando { visibility: visible; }
+body.ocupado { cursor: progress; }
+@keyframes correr { from { left: -30%; } to { left: 100%; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .aviso { transition: none; }
+  .barra-carregando::after { animation: none; left: 0; width: 100%; opacity: .5; }
+}
+
+/* ---------- Celular: a margem encolhe e as anotações entram no texto ---------- */
+@media (max-width: 760px) {
+  :root { --margem-x: 14px; }
+  .folha { padding: 22px 18px 72px 34px; }
+  .titulo { font-size: 1.7rem; }
+  .margem { position: static; width: auto; text-align: left; margin-bottom: 6px; }
+  .barra-acoes .botao { margin-left: 0; width: 100%; }
+  .barra-acoes select, .barra-acoes .busca { flex: 1 1 45%; min-width: 0; }
+  .ficha { padding: 16px 14px; }
+}
+</style>

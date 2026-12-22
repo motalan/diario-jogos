@@ -1,0 +1,126 @@
+<script>
+'use strict';
+/* =====================================================================
+   js_util — funções pequenas e sem estado: DOM, formatação, datas e
+   o filtro de HTML dos comentários.
+   ===================================================================== */
+
+const $ = (sel, raiz = document) => raiz.querySelector(sel);
+const $$ = (sel, raiz = document) => Array.from(raiz.querySelectorAll(sel));
+
+const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+const MESES_LONGOS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho',
+  'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const DIAS_SEMANA_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const FORMATO_HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function esc(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function capitalizar(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
+function plural(n, singular, pluralForma) { return `${n} ${n === 1 ? singular : (pluralForma || singular + 's')}`; }
+function vazio(msg) { return `<p class="vazio">${msg}</p>`; }
+
+// ---------- Datas e horas ----------
+function isoDeData(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function hojeISO() { return isoDeData(new Date()); }
+function dataDeIso(iso) { const [a, m, d] = iso.split('-').map(Number); return new Date(a, m - 1, d); }
+function isoValido(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+  if (!m) return false;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return d.getFullYear() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3]);
+}
+function formatarData(iso) {
+  if (!iso) return '';
+  const [a, m, d] = iso.split('-');
+  return `${d}/${m}/${a}`;
+}
+function formatarDataLonga(iso) {
+  const d = dataDeIso(iso);
+  return `${d.getDate()} de ${MESES_LONGOS[d.getMonth()]} de ${d.getFullYear()}`;
+}
+function minutosDeHora(hhmm) { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; }
+function horaValida(h) { return FORMATO_HORA.test(h || ''); }
+
+/** Mesma regra do backend: fim antes do início = passou da meia-noite. */
+function calcularDuracao(inicio, fim) {
+  if (!horaValida(inicio) || !horaValida(fim) || inicio === fim) return null;
+  let d = minutosDeHora(fim) - minutosDeHora(inicio);
+  if (d < 0) d += 1440;
+  return d;
+}
+function passaDaMeiaNoite(inicio, fim) {
+  return horaValida(inicio) && horaValida(fim) && minutosDeHora(fim) < minutosDeHora(inicio);
+}
+
+/** 125 -> "2h 05"; 45 -> "45min"; 120 -> "2h". */
+function formatarDuracao(min) {
+  min = Math.round(min || 0);
+  const h = Math.floor(min / 60), m = min % 60;
+  if (!h) return `${m}min`;
+  return m ? `${h}h ${String(m).padStart(2, '0')}` : `${h}h`;
+}
+function formatarHorasInteiras(min) { return `${Math.round((min || 0) / 60)}`; }
+function formatarNota(n) {
+  return n == null || n === '' || isNaN(n) ? '–' : Number(n).toFixed(1).replace('.', ',');
+}
+
+// ---------- Texto formatado (comentários) ----------
+// Só estas tags sobrevivem; o resto vira texto ou é descartado.
+const TAGS_PERMITIDAS = {
+  B: 'strong', STRONG: 'strong', I: 'em', EM: 'em', U: 'u',
+  UL: 'ul', OL: 'ol', LI: 'li', P: 'p', DIV: 'p', BR: 'br', A: 'a'
+};
+const TAGS_DESCARTADAS = ['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'TEMPLATE', 'NOSCRIPT', 'svg', 'math'];
+
+function urlSegura(url) {
+  const u = String(url || '').trim();
+  return /^(https?:\/\/|mailto:)/i.test(u) ? u : '';
+}
+
+/** Mantém só negrito, itálico, sublinhado, listas, parágrafos e links http/https/mailto. */
+function sanitizarHtml(html) {
+  const doc = new DOMParser().parseFromString(`<body>${html || ''}</body>`, 'text/html');
+  const saida = document.createElement('div');
+  const copiar = (origem, destino) => {
+    origem.childNodes.forEach(no => {
+      if (no.nodeType === Node.TEXT_NODE) { destino.appendChild(document.createTextNode(no.textContent)); return; }
+      if (no.nodeType !== Node.ELEMENT_NODE || TAGS_DESCARTADAS.includes(no.tagName)) return;
+      const tag = TAGS_PERMITIDAS[no.tagName];
+      if (!tag) { copiar(no, destino); return; } // span, font...: mantém só o conteúdo
+      if (tag === 'a') {
+        const href = urlSegura(no.getAttribute('href'));
+        if (!href) { copiar(no, destino); return; }
+        const a = document.createElement('a');
+        a.setAttribute('href', href);
+        a.setAttribute('target', '_blank');
+        a.setAttribute('rel', 'noopener noreferrer');
+        copiar(no, a);
+        destino.appendChild(a);
+        return;
+      }
+      const el = document.createElement(tag);
+      if (tag !== 'br') copiar(no, el);
+      destino.appendChild(el);
+    });
+  };
+  copiar(doc.body, saida);
+  saida.querySelectorAll('p').forEach(p => { if (!p.textContent.trim() && !p.querySelector('br')) p.remove(); });
+  return saida.textContent.trim() ? saida.innerHTML : '';
+}
+
+function ehHtml(texto) { return /<\/?(p|br|strong|b|em|i|u|ul|ol|li|a)\b/i.test(texto || ''); }
+
+/** Comentários antigos em texto puro continuam funcionando (escapados, com quebras de linha). */
+function comentarioParaHtml(texto) {
+  if (!texto) return '';
+  return ehHtml(texto) ? sanitizarHtml(texto) : esc(texto).replace(/\n/g, '<br>');
+}
+function blocoComentario(texto, classe = '') {
+  return texto ? `<div class="comentario texto-rico ${classe}">${comentarioParaHtml(texto)}</div>` : '';
+}
+</script>

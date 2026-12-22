@@ -1,0 +1,141 @@
+<script>
+/* =====================================================================
+   js_sessoes — página Sessões: diário de sessões agrupado por mês,
+   com a data na margem, e a ficha de sessão nova.
+   ===================================================================== */
+
+Paginas.sessoes = {
+  editor: null,
+  ultimoJogo: '', // em sessão nova, sugere o último jogo usado
+
+  iniciar() {
+    this.editor = criarEditorRico($('#editor-sessao'), {
+      rotulo: 'Comentário (opcional)',
+      placeholder: 'Algo para lembrar desta sessão: onde parei, o que aconteceu...'
+    });
+    ['#ses-filtro-jogo', '#ses-filtro-ano'].forEach(sel => $(sel).addEventListener('input', () => this.renderizarLista()));
+    $('#ses-nova').addEventListener('click', () => this.abrirFicha(null));
+    $('#ses-lista').addEventListener('click', e => this.acaoNaLista(e));
+
+    const form = $('#form-sessao');
+    form.addEventListener('input', () => this.atualizarDuracao());
+    form.addEventListener('submit', e => this.salvar(e));
+    $('[data-cancelar]', form).addEventListener('click', () => this.fecharFicha());
+  },
+
+  renderizar() {
+    const opcoes = opcoesDeJogos();
+    preencherSelect($('#sessao-jogo'), opcoes, 'Escolha um jogo');
+    preencherSelect($('#ses-filtro-jogo'), opcoes, 'Todos os jogos');
+    const selAno = $('#ses-filtro-ano');
+    const primeiraVez = !selAno.options.length;
+    preencherSelect(selAno, Consultas.anosComSessoes(), 'Todos os anos');
+    if (primeiraVez) selAno.value = String(new Date().getFullYear());
+    this.renderizarLista();
+  },
+
+  renderizarLista() {
+    const fJogo = $('#ses-filtro-jogo').value, fAno = $('#ses-filtro-ano').value;
+    const lista = estado.sessoes
+      .filter(s => (!fJogo || s.jogo_id === fJogo) && (!fAno || s.data.startsWith(fAno)))
+      .sort((a, b) => (b.data + b.inicio).localeCompare(a.data + a.inicio));
+    const total = lista.reduce((t, s) => t + (Number(s.duracao_min) || 0), 0);
+
+    const recorte = [fAno ? `Em ${fAno}` : 'No total', fJogo ? `de ${Consultas.nomeJogo(fJogo)}` : ''].filter(Boolean).join(' ');
+    $('#ses-frase').innerHTML = lista.length
+      ? `${esc(recorte)}: <b>${formatarDuracao(total)}</b> em <b>${plural(lista.length, 'sessão', 'sessões')}</b>, média de ${formatarDuracao(total / lista.length)} por sessão.`
+      : `${esc(recorte)}: nenhuma sessão anotada.`;
+
+    const ranking = Object.entries(Consultas.minutosPorJogo(lista)).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    $('#ses-ranking').hidden = !!fJogo || !ranking.length;
+    $('#ses-ranking').innerHTML = ranking.map(([id, m]) =>
+      `<li><span>${esc(Consultas.nomeJogo(id))}</span><span class="pontos"></span><strong>${formatarDuracao(m)}</strong></li>`).join('');
+
+    if (!lista.length) { $('#ses-lista').innerHTML = vazio('Use "Anotar sessão" para registrar quando você jogou.'); return; }
+
+    const porMes = [];
+    lista.forEach(s => {
+      const chave = s.data.slice(0, 7);
+      if (!porMes.length || porMes[porMes.length - 1].chave !== chave) porMes.push({ chave, itens: [] });
+      porMes[porMes.length - 1].itens.push(s);
+    });
+    $('#ses-lista').innerHTML = porMes.map(({ chave, itens }) => {
+      const min = itens.reduce((t, s) => t + (Number(s.duracao_min) || 0), 0);
+      const titulo = `${capitalizar(MESES_LONGOS[Number(chave.slice(5)) - 1])} de ${chave.slice(0, 4)}`;
+      return `<section class="mes-sessoes" aria-label="${titulo}">
+        <h3>${titulo} <span class="qtd">${formatarDuracao(min)} em ${plural(itens.length, 'sessão', 'sessões')}</span></h3>
+        ${itens.map(s => this.entrada(s)).join('')}
+      </section>`;
+    }).join('');
+  },
+
+  entrada(s) {
+    const d = dataDeIso(s.data);
+    return `<article class="entrada-sessao com-margem">
+      <p class="margem data-margem"><span class="dia-num">${d.getDate()}</span> ${DIAS_SEMANA_CURTOS[d.getDay()]}</p>
+      <div class="sessao-linha">
+        <span class="data-inline">${DIAS_SEMANA_CURTOS[d.getDay()]}, ${d.getDate()}</span>
+        <strong class="sessao-jogo">${esc(Consultas.nomeJogo(s.jogo_id))}</strong>
+        <span class="sessao-horario">${esc(s.inicio)} – ${esc(s.fim)}${passaDaMeiaNoite(s.inicio, s.fim) ? ' <span class="suave">(+1 dia)</span>' : ''}</span>
+        <span class="sessao-duracao num">${formatarDuracao(s.duracao_min)}</span>
+        <span class="entrada-acoes">
+          <button type="button" class="botao-texto" data-acao="editar" data-id="${esc(s.id)}">Editar</button>
+          <button type="button" class="botao-texto perigo" data-acao="excluir" data-id="${esc(s.id)}">Excluir</button>
+        </span>
+      </div>
+      ${blocoComentario(s.comentario, 'comentario-sessao')}
+    </article>`;
+  },
+
+  async acaoNaLista(e) {
+    const botao = e.target.closest('[data-acao]');
+    if (!botao) return;
+    const sessao = estado.sessoes.find(s => s.id === botao.dataset.id);
+    if (botao.dataset.acao === 'editar') this.abrirFicha(sessao);
+    if (botao.dataset.acao === 'excluir' &&
+        confirm(`Excluir a sessão de ${Consultas.nomeJogo(sessao.jogo_id)} em ${formatarData(sessao.data)}?`)) {
+      await executar('excluirSessao', [sessao.id], 'Sessão excluída.');
+    }
+  },
+
+  abrirFicha(sessao) {
+    const form = $('#form-sessao');
+    form.reset();
+    campo(form, 'id').value = '';
+    if (sessao) {
+      definirCampos(form, { id: sessao.id, jogo_id: sessao.jogo_id, data: sessao.data, inicio: sessao.inicio, fim: sessao.fim });
+    } else {
+      campo(form, 'data').value = hojeISO();
+      const jogando = Consultas.jogosOrdenados().find(j => j.status === 'Jogando');
+      campo(form, 'jogo_id').value = $('#ses-filtro-jogo').value || this.ultimoJogo || (jogando ? jogando.id : '');
+    }
+    this.editor.definirHtml(sessao ? sessao.comentario : '');
+    $('[data-titulo]', form).textContent = sessao ? 'Editando sessão' : 'Sessão nova';
+    this.atualizarDuracao();
+    abrirFicha(form);
+  },
+
+  fecharFicha() {
+    fecharFicha($('#form-sessao'));
+    this.editor.definirHtml('');
+    $('#sessao-duracao').textContent = '';
+  },
+
+  atualizarDuracao() {
+    const form = $('#form-sessao');
+    const inicio = campo(form, 'inicio').value, fim = campo(form, 'fim').value;
+    const d = calcularDuracao(inicio, fim);
+    $('#sessao-duracao').textContent = d == null ? '' :
+      `Duração: ${formatarDuracao(d)}${passaDaMeiaNoite(inicio, fim) ? ' (passa da meia-noite)' : ''}`;
+  },
+
+  async salvar(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const dados = lerFormulario(form);
+    dados.comentario = this.editor.obterHtml();
+    this.ultimoJogo = dados.jogo_id;
+    if (await executar('salvarSessao', [dados], dados.id ? 'Sessão atualizada.' : 'Sessão anotada.')) this.fecharFicha();
+  }
+};
+</script>

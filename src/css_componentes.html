@@ -1,0 +1,143 @@
+<style>
+/* =====================================================================
+   css_componentes — capas, gráficos, calendário, dica flutuante,
+   seletores de data/hora, estrelas e editor de texto.
+   ===================================================================== */
+
+/* ---------- Capas ---------- */
+.capa {
+  width: 44px; height: 60px; flex: none; border-radius: 2px; overflow: hidden; display: flex;
+  align-items: center; justify-content: center; background: var(--papel-claro);
+  box-shadow: 0 0 0 1px var(--tinta-35); color: var(--lapis); font-weight: 700;
+}
+.capa img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.capa.sem-imagem { background: repeating-linear-gradient(135deg, var(--papel-claro) 0 6px, var(--tinta-10) 6px 7px); }
+.capa.grande { width: 120px; height: 164px; font-weight: 400; font-size: .85rem; }
+
+/* ---------- Listas pontilhadas ("Elden Ring ........ 62h") ---------- */
+.pontilhado { list-style: none; margin: 0; padding: 0; }
+.pontilhado li, .pontilhado > div { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; }
+.pontilhado dt, .pontilhado dd { margin: 0; }
+.pontilhado .pontos { flex: 1; min-width: 16px; border-bottom: 2px dotted var(--tinta-35); transform: translateY(-4px); }
+.pontilhado strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pontilhado small { font-weight: 400; color: var(--lapis); margin-left: 6px; }
+
+/* ---------- Gráfico de barras (uma série, tinta azul) ---------- */
+.barras { display: grid; gap: 8px; align-items: end; height: 170px; border-bottom: 2px solid var(--tinta); }
+.barras .coluna { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; cursor: default; }
+.barras .barra { display: block; background: var(--tinta); border-radius: 2px 2px 0 0; min-height: 0; }
+.barras .coluna:hover .barra { background: #34508f; }
+.barras .valor { text-align: center; font-size: .78rem; color: var(--lapis); font-variant-numeric: tabular-nums; min-height: 1.2em; }
+.rotulos-barras { display: grid; gap: 8px; font-size: .78rem; color: var(--lapis); text-align: center; margin-top: 6px; }
+
+/* ---------- Gráfico de linha (uma série, tinta azul) ---------- */
+.grafico-linha { display: block; overflow: visible; }
+.linha-base { stroke: var(--tinta); stroke-width: 2; }
+.linha-traco { fill: none; stroke: var(--tinta); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ponto circle { fill: var(--tinta); stroke: var(--papel); stroke-width: 2; transition: r .12s; }
+.ponto text { fill: var(--lapis); font: 12px var(--fonte); text-anchor: middle; font-variant-numeric: tabular-nums; }
+.alvo-ponto { fill: transparent; }
+.ponto .guia { stroke: var(--tinta-35); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0; }
+.ponto:hover .guia { opacity: 1; }
+.ponto:hover circle { r: 6.5; }
+.rotulos-linha { gap: 0; }
+@media (prefers-reduced-motion: reduce) { .ponto circle { transition: none; } }
+
+/* ---------- Calendário de dias jogados ---------- */
+.calendario { display: grid; grid-template-columns: repeat(6, max-content); gap: 22px 40px; }
+.mes h4 { font-size: .82rem; font-weight: 700; color: var(--lapis); margin: 0 0 6px; }
+.dias { display: grid; grid-template-columns: repeat(7, 12px); gap: 3px; }
+.dia { width: 12px; height: 12px; border: 1px solid var(--tinta-18); border-radius: 2px; display: inline-block; }
+.dia.n1 { background: rgba(28, 46, 90, .28); border-color: transparent; }
+.dia.n2 { background: rgba(28, 46, 90, .58); border-color: transparent; }
+.dia.n3 { background: var(--tinta); border-color: transparent; }
+.dia.sem-dia { border: 0; }
+.legenda-cal { display: flex; align-items: center; gap: 5px; color: var(--lapis); font-size: .85rem; margin: 14px 0 0; }
+
+/* ---------- Dica flutuante ---------- */
+.dica-flutuante {
+  position: absolute; z-index: 80; pointer-events: none; white-space: nowrap;
+  background: var(--tinta); color: var(--papel); font-size: .85rem; padding: 5px 10px; border-radius: 3px;
+}
+
+/* ---------- Campos de data e hora ---------- */
+.campo-seletor { cursor: pointer; font-variant-numeric: tabular-nums; padding-right: 26px;
+  background-repeat: no-repeat; background-position: right 2px center; background-size: 15px; }
+.campo-data { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235A6480' stroke-width='2' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E"); }
+.campo-hora { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235A6480' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); }
+.campo-inline.campo-seletor { padding-right: 22px; background-size: 13px; }
+.campo-seletor.invalido { border-bottom-color: var(--vermelho); }
+
+.seletor-pop {
+  position: absolute; z-index: 70; background: var(--papel-claro); border: 1px solid var(--tinta-35);
+  border-radius: 3px; padding: 10px; box-shadow: 0 10px 24px rgba(28, 46, 90, .16); user-select: none;
+}
+.seletor-pop button { font: inherit; color: var(--tinta); background: none; border: 0; cursor: pointer; }
+.seletor-rodape { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--tinta-18); }
+.seletor-pop .seletor-rodape .botao { color: var(--papel); background: var(--tinta); padding: 5px 14px; }
+.cal-topo { display: flex; align-items: center; gap: 2px; margin-bottom: 6px; }
+.cal-titulo { flex: 1; text-align: center; font-weight: 700; }
+.seletor-pop .cal-nav { width: 30px; height: 30px; border-radius: 3px; color: var(--lapis); font-size: 1.05rem; }
+.seletor-pop .cal-nav:hover { background: var(--tinta-10); color: var(--tinta); }
+.cal-semana, .cal-dias { display: grid; grid-template-columns: repeat(7, 36px); gap: 2px; }
+.cal-semana span { text-align: center; font-size: .75rem; color: var(--lapis); padding: 4px 0; }
+.seletor-pop .dia {
+  width: auto; height: 34px; border: 0; border-radius: 50%; font-size: .9rem; font-variant-numeric: tabular-nums;
+}
+.seletor-pop .dia:hover { background: var(--tinta-10); }
+.seletor-pop .dia.fora { color: #A1A8B8; }
+.seletor-pop .dia.hoje { box-shadow: inset 0 0 0 1.5px var(--margem); } /* hoje: circulado de vermelho */
+.seletor-pop .dia.selecionado { background: var(--tinta); color: var(--papel); font-weight: 700; box-shadow: none; }
+.hora-colunas { display: flex; gap: 8px; }
+.hora-coluna { width: 80px; }
+.hora-titulo { text-align: center; font-size: .78rem; color: var(--lapis); padding: 2px 0 6px; }
+.hora-lista { height: 216px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
+  scrollbar-width: thin; scrollbar-color: var(--tinta-35) transparent; }
+.seletor-pop .opcao-hora { padding: 6px 0; border-radius: 3px; font-variant-numeric: tabular-nums; flex: none; }
+.seletor-pop .opcao-hora:hover { background: var(--tinta-10); }
+.seletor-pop .opcao-hora.selecionado { background: var(--tinta); color: var(--papel); font-weight: 700; }
+
+/* ---------- Estrelas ---------- */
+.estrelas { display: inline-flex; gap: 2px; width: max-content; }
+.estrelas:not(.leitura) { cursor: pointer; border-radius: 3px; touch-action: manipulation; }
+.estrela { position: relative; width: 24px; height: 24px; flex: none; }
+.estrela svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.estrela .vazia svg { fill: none; stroke: var(--tinta-35); stroke-width: 1.3; }
+.estrela .cheia { position: absolute; inset: 0; overflow: hidden; width: 0; }
+.estrela .cheia svg { width: 24px; fill: var(--tinta); }
+.estrelas.previa-hover .estrela .cheia svg { fill: #4a64a3; }
+.estrelas.leitura .estrela { width: 12px; height: 12px; }
+.estrelas.leitura .estrela .cheia svg { width: 12px; }
+.estrelas.leitura .estrela .vazia svg { stroke-width: 1.6; }
+
+/* ---------- Editor de texto ---------- */
+.campo-rico { margin: 6px 0 14px; }
+.campo-rico > .rotulo { display: block; margin-bottom: 4px; }
+.editor { border: 1px solid var(--tinta-18); border-radius: 2px; background: #fff; }
+.editor:focus-within { border-color: var(--tinta); }
+.barra-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--tinta-18); }
+.barra-editor button { font: inherit; font-size: .88rem; color: var(--tinta); background: none; border: 0; border-radius: 3px; padding: 3px 9px; min-width: 30px; cursor: pointer; }
+.barra-editor button:hover { background: var(--tinta-10); }
+.barra-editor button.ativo { background: var(--tinta); color: var(--papel); }
+.barra-editor .separador { width: 1px; height: 18px; background: var(--tinta-18); margin: 0 4px; }
+.barra-link { display: flex; gap: 10px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--tinta-18); }
+.barra-link input { flex: 1; font: inherit; border: 0; border-bottom: 1.5px solid var(--tinta-35); padding: 4px 2px; background: transparent; color: var(--tinta); }
+.barra-link .botao { padding: 5px 12px; }
+.area-editor { min-height: 96px; max-height: 360px; overflow-y: auto; padding: 10px 12px; outline: none; }
+.area-editor:empty::before { content: attr(data-placeholder); color: #8890A6; pointer-events: none; }
+
+/* texto formatado (editor e exibição) */
+.texto-rico p { margin: 0 0 .5em; }
+.texto-rico p:last-child { margin-bottom: 0; }
+.texto-rico ul, .texto-rico ol { margin: .25em 0 .5em; padding-left: 1.4em; }
+.texto-rico li { margin: .1em 0; }
+.texto-rico a { color: var(--tinta); text-decoration-color: var(--tinta-35); text-underline-offset: 2px; }
+.comentario { color: var(--lapis); border-left: 2px solid var(--tinta-18); padding: 2px 0 2px 12px; margin: 8px 0 4px; max-width: 72ch; overflow-wrap: anywhere; }
+.comentario strong { color: var(--tinta); }
+
+/* tabela simples (números mês a mês) */
+.tabela-simples { border-collapse: collapse; min-width: 360px; }
+.tabela-simples th, .tabela-simples td { padding: 6px 14px 6px 0; border-bottom: 1px solid var(--tinta-10); text-align: left; }
+.tabela-simples th { color: var(--lapis); font-weight: 400; font-size: .88rem; }
+.tabela-simples .num { text-align: right; }
+</style>

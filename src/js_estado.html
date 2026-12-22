@@ -1,0 +1,157 @@
+<script>
+/* =====================================================================
+   js_estado — estado do app, comunicação com o servidor, consultas
+   derivadas (horas por jogo, notas...) e a navegação entre páginas.
+   ===================================================================== */
+
+const estado = {
+  jogos: [], sessoes: [], reviews: [], pesos: {}, plataformas: [], ajustes: {},
+  constantes: { status: [], categorias: [] },
+  jogoPorId: {}
+};
+
+/** Cada página se registra aqui com { iniciar(), renderizar() }. */
+const Paginas = {};
+
+// ---------- Servidor ----------
+function chamarServidor(nomeFuncao, ...args) {
+  return new Promise((resolve, reject) => {
+    google.script.run
+      .withSuccessHandler(resolve)
+      .withFailureHandler(reject)[nomeFuncao](...args);
+  });
+}
+
+/** Chama o servidor, atualiza a tela com a resposta e avisa o resultado. Devolve true se deu certo. */
+async function executar(nomeFuncao, args, mensagem) {
+  carregando(true);
+  try {
+    aplicarDados(await chamarServidor(nomeFuncao, ...args));
+    if (mensagem) avisar(mensagem);
+    return true;
+  } catch (erro) {
+    // O Apps Script prefixa as mensagens com "Error:" / "Exception:"; o usuário não precisa ver isso
+    avisar(String(erro && erro.message ? erro.message : erro).replace(/^(Error|Exception|Erro|Exceção):\s*/i, ''), true);
+    return false;
+  } finally {
+    carregando(false);
+  }
+}
+
+function aplicarDados(dados) {
+  if (!dados) return;
+  Object.assign(estado, dados);
+  estado.jogoPorId = Object.fromEntries(estado.jogos.map(j => [j.id, j]));
+  Object.values(Paginas).forEach(p => p.renderizar && p.renderizar());
+}
+
+// ---------- Consultas sobre o estado ----------
+const Consultas = {
+  nomeJogo(id) { const j = estado.jogoPorId[id]; return j ? j.nome : '(jogo removido)'; },
+  plataformasDe(jogo) { return jogo && jogo.plataformas ? jogo.plataformas.split(',').map(p => p.trim()).filter(Boolean) : []; },
+  /** Plataformas da aba + as usadas em registros antigos (para filtros não perderem dados). */
+  plataformasConhecidas() {
+    const set = new Set(estado.plataformas);
+    estado.jogos.forEach(j => this.plataformasDe(j).forEach(p => set.add(p)));
+    estado.reviews.forEach(r => r.plataforma && set.add(r.plataforma));
+    return [...set];
+  },
+  jogosOrdenados() { return [...estado.jogos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')); },
+  minutosPorJogo(sessoes = estado.sessoes) {
+    const m = {};
+    sessoes.forEach(s => { m[s.jogo_id] = (m[s.jogo_id] || 0) + (Number(s.duracao_min) || 0); });
+    return m;
+  },
+  /** { jogoId: { media, qtd } } a partir das reviews. */
+  notasPorJogo() {
+    const acc = {};
+    estado.reviews.forEach(r => {
+      if (r.nota_final == null) return;
+      (acc[r.jogo_id] = acc[r.jogo_id] || []).push(r.nota_final);
+    });
+    return Object.fromEntries(Object.entries(acc).map(([id, ns]) => [id, { media: ns.reduce((a, b) => a + b, 0) / ns.length, qtd: ns.length }]));
+  },
+  /** Mesma fórmula do backend (usada na prévia do formulário de review). */
+  notaFinal(review) {
+    let soma = 0, total = 0;
+    for (const cat of estado.constantes.categorias) {
+      const peso = Number(estado.pesos[cat.chave]) || 0;
+      const bruto = review[cat.chave];
+      if (bruto === '' || bruto == null) return null;
+      const valor = cat.booleano ? (bruto === 'Sim' ? 10 : 0) : Number(bruto);
+      if (isNaN(valor)) return null;
+      soma += valor * peso;
+      total += peso;
+    }
+    return total ? soma / total : null;
+  },
+  anosComSessoes() {
+    const anos = new Set([String(new Date().getFullYear())]);
+    estado.sessoes.forEach(s => s.data && anos.add(s.data.slice(0, 4)));
+    return [...anos].sort().reverse();
+  },
+  ultimaSessaoDe(jogoId) {
+    return estado.sessoes.filter(s => s.jogo_id === jogoId).sort((a, b) => (b.data + b.inicio).localeCompare(a.data + a.inicio))[0] || null;
+  }
+};
+
+// ---------- Avisos, carregamento e navegação ----------
+function carregando(ativo) {
+  document.body.classList.toggle('ocupado', ativo);
+  document.body.setAttribute('aria-busy', ativo ? 'true' : 'false');
+}
+
+let timerAviso;
+function avisar(msg, erro = false) {
+  const el = $('#aviso');
+  el.textContent = msg;
+  el.classList.toggle('erro', erro);
+  el.classList.add('visivel');
+  clearTimeout(timerAviso);
+  timerAviso = setTimeout(() => el.classList.remove('visivel'), erro ? 6000 : 2600);
+}
+
+function irPara(pagina) {
+  $$('#abas [data-pagina]').forEach(b => {
+    const atual = b.dataset.pagina === pagina;
+    b.classList.toggle('atual', atual);
+    if (atual) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  $$('.pagina').forEach(s => { s.hidden = s.id !== 'pagina-' + pagina; });
+  window.scrollTo(0, 0);
+}
+
+// ---------- Formulários ----------
+function campo(form, nome) { return form.elements.namedItem(nome); }
+function lerFormulario(form) {
+  const dados = Object.fromEntries(new FormData(form));
+  // Campos de data mostram dd/mm/aaaa, mas o valor de verdade (getter) é AAAA-MM-DD
+  $$('[data-seletor="data"][name]', form).forEach(el => { dados[el.name] = el.value; });
+  return dados;
+}
+function definirCampos(form, obj) {
+  Object.keys(obj).forEach(k => {
+    const el = campo(form, k);
+    if (el) el.value = obj[k] == null ? '' : obj[k];
+  });
+}
+function abrirFicha(form) {
+  form.hidden = false;
+  form.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+}
+function fecharFicha(form) {
+  if (typeof fecharSeletor === 'function') fecharSeletor();
+  form.reset();
+  campo(form, 'id').value = '';
+  form.hidden = true;
+}
+function preencherSelect(select, opcoes, rotuloVazio) {
+  const atual = select.value;
+  const lista = opcoes.map(o => (typeof o === 'object' ? o : { valor: o, rotulo: o }));
+  select.innerHTML =
+    (rotuloVazio != null ? `<option value="">${esc(rotuloVazio)}</option>` : '') +
+    lista.map(o => `<option value="${esc(o.valor)}">${esc(o.rotulo)}</option>`).join('');
+  if (lista.some(o => String(o.valor) === atual)) select.value = atual;
+}
+function opcoesDeJogos() { return Consultas.jogosOrdenados().map(j => ({ valor: j.id, rotulo: j.nome })); }
+</script>

@@ -1,0 +1,12 @@
+<script>
+/* =====================================================================
+   js_main — inicialização: liga componentes e páginas e carrega os dados.
+   ===================================================================== */
+
+Dica.iniciar();
+prepararSeletores();
+Object.values(Paginas).forEach(p => p.iniciar());
+$$('#abas [data-pagina]').forEach(b => b.addEventListener('click', () => irPara(b.dataset.pagina)));
+irPara('resumo');
+executar('carregarDados', []);
+</script>

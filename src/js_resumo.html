@@ -1,0 +1,267 @@
+<script>
+/* =====================================================================
+   js_resumo — página Resumo: frase do período, calendário de dias
+   jogados, gráficos por mês, ranking e números do período.
+   ===================================================================== */
+
+Paginas.resumo = {
+  modo: 'ano', // 'ano' | 'intervalo'
+
+  iniciar() {
+    $('#resumo-ano').addEventListener('input', () => this.renderizar());
+    ['#resumo-de', '#resumo-ate'].forEach(sel => $(sel).addEventListener('input', () => this.renderizar()));
+    $('#resumo-para-intervalo').addEventListener('click', () => { this.modo = 'intervalo'; this.renderizar(); $('#resumo-de').focus(); });
+    $('#resumo-para-ano').addEventListener('click', () => { this.modo = 'ano'; this.renderizar(); });
+  },
+
+  /** { de, ate, rotulo } em ISO; vazio = sem limite. */
+  periodo() {
+    if (this.modo === 'ano') {
+      const ano = $('#resumo-ano').value;
+      return ano ? { de: `${ano}-01-01`, ate: `${ano}-12-31`, rotulo: `Em ${ano}` } : { de: '', ate: '', rotulo: 'Desde o começo do diário' };
+    }
+    const de = $('#resumo-de').value, ate = $('#resumo-ate').value;
+    if (de && ate && de > ate) return { invalido: true };
+    const rotulo = de && ate ? `De ${formatarData(de)} a ${formatarData(ate)}`
+      : de ? `Desde ${formatarData(de)}` : ate ? `Até ${formatarData(ate)}` : 'Desde o começo do diário';
+    return { de, ate, rotulo };
+  },
+
+  renderizar() {
+    const selAno = $('#resumo-ano');
+    const primeiraVez = !selAno.options.length;
+    preencherSelect(selAno, Consultas.anosComSessoes().map(a => ({ valor: a, rotulo: `o ano de ${a}` })), 'todo o histórico');
+    if (primeiraVez) selAno.value = String(new Date().getFullYear());
+    $('#resumo-modo-ano').hidden = this.modo !== 'ano';
+    $('#resumo-modo-intervalo').hidden = this.modo !== 'intervalo';
+
+    const p = this.periodo();
+    if (p.invalido) {
+      $('#resumo-frase').textContent = 'A data inicial está depois da data final. Troque uma delas para ver o resumo.';
+      ['#resumo-calendario', '#graf-sessoes', '#graf-horas', '#resumo-ranking', '#resumo-numeros', '#resumo-tabela'].forEach(s => { $(s).innerHTML = ''; });
+      $('#nota-dias').textContent = $('#nota-mes').textContent = '';
+      this.renderizarBiblioteca();
+      return;
+    }
+    const dentro = d => d && (!p.de || d >= p.de) && (!p.ate || d <= p.ate);
+    const sessoes = estado.sessoes.filter(s => dentro(s.data));
+    const reviews = estado.reviews.filter(r => dentro(r.data));
+    const total = sessoes.reduce((t, s) => t + (Number(s.duracao_min) || 0), 0);
+    const porJogo = Object.entries(Consultas.minutosPorJogo(sessoes)).sort((a, b) => b[1] - a[1]);
+
+    this.renderizarFrase(p, sessoes, total, porJogo);
+    const meses = this.mesesDoPeriodo(p, sessoes);
+    this.renderizarCalendario(meses, sessoes);
+    this.renderizarGraficos(meses, sessoes);
+    this.renderizarRanking(porJogo);
+    this.renderizarNumeros(sessoes, total, reviews);
+    this.renderizarBiblioteca();
+  },
+
+  renderizarFrase(p, sessoes, total, porJogo) {
+    if (!sessoes.length) {
+      $('#resumo-frase').innerHTML = `${esc(p.rotulo)}, nenhuma sessão anotada ainda.
+        <button type="button" class="botao-inline" data-ir="sessoes">Anotar a primeira</button>`;
+      $('[data-ir]', $('#resumo-frase')).addEventListener('click', () => { irPara('sessoes'); Paginas.sessoes.abrirFicha(null); });
+      return;
+    }
+    const tempo = total >= 60 ? plural(Math.round(total / 60), 'hora') : plural(total, 'minuto');
+    $('#resumo-frase').innerHTML = `${esc(p.rotulo)} você jogou <b>${plural(porJogo.length, 'jogo')}</b>
+      em <b>${plural(sessoes.length, 'sessão', 'sessões')}</b>, somando <b>${tempo}</b>,
+      cerca de ${formatarDuracao(total / sessoes.length)} por vez.`;
+  },
+
+  /** Lista 'AAAA-MM' do período (ou do intervalo com sessões, se não houver limite). */
+  mesesDoPeriodo(p, sessoes) {
+    const datas = sessoes.map(s => s.data).sort();
+    const inicio = (p.de || datas[0] || '').slice(0, 7);
+    const fim = (p.ate || datas[datas.length - 1] || '').slice(0, 7);
+    if (!inicio || !fim) return [];
+    const meses = [];
+    let [a, m] = inicio.split('-').map(Number);
+    const [af, mf] = fim.split('-').map(Number);
+    while (a < af || (a === af && m <= mf)) {
+      meses.push(`${a}-${String(m).padStart(2, '0')}`);
+      if (++m > 12) { m = 1; a++; }
+    }
+    return meses;
+  },
+
+  renderizarCalendario(meses, sessoes) {
+    const bloco = $('#bloco-calendario');
+    // Calendário só faz sentido até 2 anos; acima disso os gráficos mensais bastam
+    if (!meses.length || meses.length > 24) { bloco.hidden = true; return; }
+    bloco.hidden = false;
+    const porDia = {};
+    sessoes.forEach(s => {
+      const d = (porDia[s.data] = porDia[s.data] || { min: 0, qtd: 0 });
+      d.min += Number(s.duracao_min) || 0;
+      d.qtd++;
+    });
+    const variosAnos = new Set(meses.map(m => m.slice(0, 4))).size > 1;
+    $('#resumo-calendario').innerHTML = meses.map(chave => {
+      const [a, m] = chave.split('-').map(Number);
+      const primeiro = new Date(a, m - 1, 1).getDay();
+      const total = new Date(a, m, 0).getDate();
+      let dias = '<span class="dia sem-dia"></span>'.repeat(primeiro);
+      for (let d = 1; d <= total; d++) {
+        const iso = `${chave}-${String(d).padStart(2, '0')}`;
+        const info = porDia[iso];
+        const nivel = !info ? '' : info.min < 120 ? 'n1' : info.min < 240 ? 'n2' : 'n3';
+        const dica = info ? `${DIAS_SEMANA_CURTOS[new Date(a, m - 1, d).getDay()]}, ${formatarData(iso)}: ${formatarDuracao(info.min)} em ${plural(info.qtd, 'sessão', 'sessões')}` : '';
+        dias += `<span class="dia ${nivel}"${dica ? ` data-dica="${esc(dica)}"` : ''}></span>`;
+      }
+      return `<div class="mes"><h4>${MESES_CURTOS[m - 1]}${variosAnos ? ` ${String(a).slice(2)}` : ''}</h4><div class="dias">${dias}</div></div>`;
+    }).join('');
+    const qtdDias = Object.keys(porDia).length;
+    $('#nota-dias').textContent = qtdDias ? `${plural(qtdDias, 'dia')} com o controle na mão` : '';
+  },
+
+  renderizarGraficos(meses, sessoes) {
+    const porMes = Object.fromEntries(meses.map(m => [m, { qtd: 0, min: 0, jogos: {} }]));
+    sessoes.forEach(s => {
+      const m = porMes[s.data.slice(0, 7)];
+      if (!m) return;
+      m.qtd++;
+      m.min += Number(s.duracao_min) || 0;
+      m.jogos[s.jogo_id] = (m.jogos[s.jogo_id] || 0) + 1;
+    });
+    const variosAnos = new Set(meses.map(m => m.slice(0, 4))).size > 1;
+    const rotulo = m => `${MESES_CURTOS[Number(m.slice(5)) - 1]}${variosAnos ? '/' + m.slice(2, 4) : ''}`;
+    const recorde = meses.reduce((r, m) => (!r || porMes[m].qtd > porMes[r].qtd ? m : r), null);
+
+    desenharLinha($('#graf-sessoes'), meses.map(m => ({
+      rotulo: rotulo(m), valor: porMes[m].qtd, texto: String(porMes[m].qtd),
+      dica: `${rotulo(m)}: ${plural(porMes[m].qtd, 'sessão', 'sessões')}`
+    })), 'Sessões por mês');
+    desenharBarras($('#graf-horas'), meses.map(m => ({
+      rotulo: rotulo(m), valor: porMes[m].min, texto: porMes[m].min ? formatarHorasInteiras(porMes[m].min) : '0',
+      dica: `${rotulo(m)}: ${formatarDuracao(porMes[m].min)}`
+    })), 'Horas jogadas por mês');
+
+    // Anotação na margem: o mês mais cheio e o jogo da vez nele
+    if (recorde && porMes[recorde].qtd) {
+      const [idTop] = Object.entries(porMes[recorde].jogos).sort((a, b) => b[1] - a[1])[0];
+      const nomeMes = MESES_LONGOS[Number(recorde.slice(5)) - 1];
+      $('#nota-mes').textContent = `${nomeMes} foi o mês mais cheio, e o jogo da vez foi ${Consultas.nomeJogo(idTop)}`;
+    } else {
+      $('#nota-mes').textContent = '';
+    }
+
+    $('#resumo-tabela').innerHTML = meses.length ? `
+      <table class="tabela-simples">
+        <thead><tr><th>Mês</th><th class="num">Sessões</th><th class="num">Tempo jogado</th></tr></thead>
+        <tbody>${meses.map(m => `<tr><td>${capitalizar(MESES_LONGOS[Number(m.slice(5)) - 1])} de ${m.slice(0, 4)}</td>
+          <td class="num">${porMes[m].qtd}</td><td class="num">${formatarDuracao(porMes[m].min)}</td></tr>`).join('')}</tbody>
+      </table>` : vazio('Sem sessões neste período.');
+  },
+
+  renderizarRanking(porJogo) {
+    $('#resumo-ranking').innerHTML = porJogo.length
+      ? porJogo.slice(0, 8).map(([id, min]) => `<li><span>${esc(Consultas.nomeJogo(id))}</span><span class="pontos"></span><strong>${formatarDuracao(min)}</strong></li>`).join('')
+      : '<li class="vazio">Nada por aqui ainda.</li>';
+  },
+
+  renderizarNumeros(sessoes, total, reviews) {
+    const maior = sessoes.reduce((m, s) => (!m || Number(s.duracao_min) > Number(m.duracao_min) ? s : m), null);
+    const dias = new Set(sessoes.map(s => s.data)).size;
+    const linha = (rotulo, valor) => `<div><dt>${rotulo}</dt><dd class="pontos"></dd><dd><strong>${valor}</strong></dd></div>`;
+    $('#resumo-numeros').innerHTML = sessoes.length ? [
+      linha('Maior sessão', `${formatarDuracao(maior.duracao_min)} <small>${esc(Consultas.nomeJogo(maior.jogo_id))}, ${formatarData(maior.data).slice(0, 5)}</small>`),
+      linha('Média por sessão', formatarDuracao(total / sessoes.length)),
+      linha('Dias com jogatina', dias),
+      linha('Reviews escritas', reviews.length)
+    ].join('') : '<div class="vazio">Nada por aqui ainda.</div>';
+  },
+
+  renderizarBiblioteca() {
+    const conta = (...st) => estado.jogos.filter(j => st.includes(j.status)).length;
+    if (!estado.jogos.length) {
+      $('#resumo-biblioteca').textContent = 'Nenhum jogo anotado na biblioteca ainda.';
+      return;
+    }
+    const zerados = conta('Zerado', 'Platinado'), platinados = conta('Platinado');
+    const partes = [
+      conta('Jogando') && `${conta('Jogando')} jogando`,
+      zerados && `${plural(zerados, 'zerado')}${platinados ? ` (${plural(platinados, 'platinado')})` : ''}`,
+      conta('Na fila') && `${conta('Na fila')} na fila`,
+      conta('Abandonado') && plural(conta('Abandonado'), 'abandonado')
+    ].filter(Boolean);
+    const lista = partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}` : partes[0];
+    const n = estado.jogos.length;
+    $('#resumo-biblioteca').textContent = `${n} ${n === 1 ? 'jogo anotado' : 'jogos anotados'}: ${lista}.`;
+  }
+};
+
+/**
+ * Gráfico de linha de uma série só, em SVG (sem biblioteca externa).
+ * itens: [{ rotulo, valor, texto, dica }]. Mostra o valor só no ponto mais alto e no último;
+ * os demais aparecem ao passar o mouse (guia vertical + dica). Redesenha quando a largura muda.
+ */
+function desenharLinha(alvo, itens, titulo) {
+  alvo._grafico = { itens, titulo, largura: 0 };
+  if (!alvo._observador && 'ResizeObserver' in window) {
+    alvo._observador = new ResizeObserver(() => redesenharLinha(alvo));
+    alvo._observador.observe(alvo);
+  }
+  redesenharLinha(alvo, true);
+}
+
+function redesenharLinha(alvo, forcar) {
+  const g = alvo._grafico;
+  if (!g) return;
+  const largura = alvo.clientWidth;
+  if (!largura || (!forcar && largura === g.largura)) return; // página escondida ou nada mudou
+  g.largura = largura;
+  const { itens, titulo } = g;
+  if (!itens.length) { alvo.innerHTML = vazio('Sem sessões neste período.'); return; }
+
+  const altura = 170, topo = 26, base = altura - 1;
+  const n = itens.length;
+  const max = Math.max(...itens.map(i => i.valor), 1);
+  const x = i => ((i + 0.5) / n) * largura;
+  const y = v => base - (v / max) * (base - topo);
+  const caminho = itens.map((it, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(it.valor).toFixed(1)}`).join(' ');
+
+  const iMax = itens.reduce((m, it, i) => (it.valor > itens[m].valor ? i : m), 0);
+  const comRotulo = new Set([iMax, n - 1]);
+  const faixa = largura / n;
+
+  alvo.innerHTML = `
+    <svg class="grafico-linha" width="${largura}" height="${altura}" role="img" aria-label="${esc(titulo)}. Os números estão na tabela abaixo.">
+      <line class="linha-base" x1="0" x2="${largura}" y1="${base}" y2="${base}"></line>
+      <path class="linha-traco" d="${caminho}"></path>
+      ${itens.map((it, i) => `
+        <g class="ponto" data-dica="${esc(it.dica)}">
+          <rect class="alvo-ponto" x="${(i * faixa).toFixed(1)}" y="0" width="${faixa.toFixed(1)}" height="${altura}"></rect>
+          <line class="guia" x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${topo - 8}" y2="${base}"></line>
+          <circle cx="${x(i).toFixed(1)}" cy="${y(it.valor).toFixed(1)}" r="5"></circle>
+          ${comRotulo.has(i) && it.valor ? `<text x="${x(i).toFixed(1)}" y="${(y(it.valor) - 11).toFixed(1)}">${esc(it.texto)}</text>` : ''}
+        </g>`).join('')}
+    </svg>
+    <div class="rotulos-barras rotulos-linha" style="grid-template-columns:repeat(${n}, minmax(0, 1fr))" aria-hidden="true">
+      ${itens.map((it, i) => `<span>${n > 18 && i % 2 ? '' : esc(it.rotulo)}</span>`).join('')}
+    </div>`;
+}
+
+/**
+ * Gráfico de barras de uma série só, em HTML (sem biblioteca externa).
+ * itens: [{ rotulo, valor, texto, dica }].
+ */
+function desenharBarras(alvo, itens, titulo) {
+  if (!itens.length) { alvo.innerHTML = vazio('Sem sessões neste período.'); return; }
+  const max = Math.max(...itens.map(i => i.valor), 1);
+  const colunas = `repeat(${itens.length}, minmax(0, 1fr))`;
+  const poucos = itens.length > 18; // muitos meses: esconde rótulos alternados
+  alvo.innerHTML = `
+    <div class="barras" role="img" aria-label="${esc(titulo)}. Os números estão na tabela abaixo." style="grid-template-columns:${colunas}">
+      ${itens.map(i => `<div class="coluna" data-dica="${esc(i.dica)}">
+        <span class="valor">${i.valor ? esc(i.texto) : ''}</span>
+        <span class="barra" style="height:${(i.valor / max) * 100}%"></span>
+      </div>`).join('')}
+    </div>
+    <div class="rotulos-barras" style="grid-template-columns:${colunas}" aria-hidden="true">
+      ${itens.map((i, n) => `<span>${poucos && n % 2 ? '' : esc(i.rotulo)}</span>`).join('')}
+    </div>`;
+}
+</script>

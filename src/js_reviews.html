@@ -1,0 +1,155 @@
+<script>
+/* =====================================================================
+   js_reviews — página Reviews: notas por estrela, fator replay,
+   comentário formatado e prévia da nota final.
+   ===================================================================== */
+
+Paginas.reviews = {
+  editor: null,
+
+  iniciar() {
+    this.editor = criarEditorRico($('#editor-review'), { rotulo: 'Comentário', placeholder: 'O que você achou do jogo...' });
+    ['#rev-filtro-jogo', '#rev-ordem'].forEach(sel => $(sel).addEventListener('input', () => this.renderizarLista()));
+    $('#rev-nova').addEventListener('click', () => this.abrirFicha(null, $('#rev-filtro-jogo').value));
+    $('#rev-lista').addEventListener('click', e => this.acaoNaLista(e));
+
+    const form = $('#form-review');
+    form.addEventListener('input', e => {
+      if (e.target.name === 'jogo_id') this.atualizarPlataformas('');
+      this.atualizarPrevia();
+    });
+    form.addEventListener('submit', e => this.salvar(e));
+    $('[data-cancelar]', form).addEventListener('click', () => fecharFicha(form));
+  },
+
+  /** Monta as linhas de nota uma vez (as categorias vêm do servidor). */
+  montarNotas() {
+    const cont = $('#review-notas');
+    if (cont.dataset.montado || !estado.constantes.categorias.length) return;
+    const categorias = [...estado.constantes.categorias].sort((a, b) => !!a.booleano - !!b.booleano);
+    cont.innerHTML = categorias.map(c => c.booleano
+      ? `<div class="linha-nota">
+           <span class="rotulo-nota" id="rot-${c.chave}">${esc(c.rotulo)}</span>
+           <div class="escolha" role="radiogroup" aria-labelledby="rot-${c.chave}">
+             <label><input type="radio" name="${c.chave}" value="Sim"> Sim</label>
+             <label><input type="radio" name="${c.chave}" value="Não"> Não</label>
+           </div>
+         </div>`
+      : `<div class="linha-nota">
+           <span class="rotulo-nota" id="rot-${c.chave}">${esc(c.rotulo)}</span>
+           <div class="estrelas" data-chave="${c.chave}" tabindex="0" role="slider"
+                aria-labelledby="rot-${c.chave}" aria-valuemin="0.5" aria-valuemax="10">${estrelasHtml()}</div>
+           <output data-saida="${c.chave}">–</output>
+           <input type="hidden" name="${c.chave}" value="">
+         </div>`).join('');
+    $$('.estrelas', cont).forEach(g => ligarEstrelas(g, campo($('#form-review'), g.dataset.chave)));
+    cont.dataset.montado = '1';
+  },
+
+  renderizar() {
+    this.montarNotas();
+    const opcoes = opcoesDeJogos();
+    preencherSelect($('#review-jogo'), opcoes, 'Escolha um jogo');
+    preencherSelect($('#rev-filtro-jogo'), opcoes, 'Todos os jogos');
+    this.renderizarLista();
+  },
+
+  renderizarLista() {
+    const fJogo = $('#rev-filtro-jogo').value;
+    const porNota = $('#rev-ordem').value === 'nota';
+    const lista = estado.reviews
+      .filter(r => !fJogo || r.jogo_id === fJogo)
+      .sort((a, b) => porNota ? (b.nota_final || 0) - (a.nota_final || 0) : b.data.localeCompare(a.data));
+    $('#rev-lista').innerHTML = lista.length
+      ? lista.map(r => this.entrada(r)).join('')
+      : vazio(fJogo ? 'Nenhuma review deste jogo ainda.' : 'Nenhuma review escrita ainda. Use "Escrever review" ou o botão "Avaliar" na Biblioteca.');
+  },
+
+  entrada(r) {
+    const jogo = estado.jogoPorId[r.jogo_id];
+    const notas = estado.constantes.categorias.map(c => c.booleano
+      ? `<div class="nota-cat"><dt>${esc(c.rotulo)}</dt><dd><span class="sim-nao">${esc(r[c.chave])}</span></dd></div>`
+      : `<div class="nota-cat"><dt>${esc(c.rotulo)}</dt><dd>${estrelasLeitura(Number(r[c.chave]))}<span class="num">${formatarNota(r[c.chave])}</span></dd></div>`).join('');
+    return `<article class="entrada-review">
+      ${capaHtml(jogo)}
+      <header class="review-cabeca">
+        <h3>${esc(Consultas.nomeJogo(r.jogo_id))}</h3>
+        <p class="meta">${esc(r.plataforma)}, ${formatarDataLonga(r.data)}</p>
+      </header>
+      <div class="review-corpo">
+        <dl class="review-notas">${notas}</dl>
+        ${blocoComentario(r.comentario)}
+        <div class="entrada-acoes">
+          <button type="button" class="botao-texto" data-acao="editar" data-id="${esc(r.id)}">Editar</button>
+          <button type="button" class="botao-texto perigo" data-acao="excluir" data-id="${esc(r.id)}">Excluir</button>
+        </div>
+      </div>
+      <p class="nota-final" aria-label="Nota final ${formatarNota(r.nota_final)}">${formatarNota(r.nota_final)}</p>
+    </article>`;
+  },
+
+  async acaoNaLista(e) {
+    const botao = e.target.closest('[data-acao]');
+    if (!botao) return;
+    const review = estado.reviews.find(r => r.id === botao.dataset.id);
+    if (botao.dataset.acao === 'editar') this.abrirFicha(review);
+    if (botao.dataset.acao === 'excluir' && confirm(`Excluir esta review de ${Consultas.nomeJogo(review.jogo_id)}?`)) {
+      await executar('excluirReview', [review.id], 'Review excluída.');
+    }
+  },
+
+  abrirFicha(review, jogoId) {
+    this.montarNotas();
+    const form = $('#form-review');
+    form.reset();
+    campo(form, 'id').value = '';
+    // Campos ocultos não são limpos pelo reset(); zera as notas
+    estado.constantes.categorias.filter(c => !c.booleano).forEach(c => { campo(form, c.chave).value = ''; });
+    if (review) {
+      const campos = { id: review.id, jogo_id: review.jogo_id, data: review.data };
+      estado.constantes.categorias.forEach(c => { campos[c.chave] = review[c.chave]; });
+      definirCampos(form, campos);
+    } else {
+      campo(form, 'data').value = hojeISO();
+      if (jogoId) campo(form, 'jogo_id').value = jogoId;
+    }
+    this.editor.definirHtml(review ? review.comentario : '');
+    const nome = review ? Consultas.nomeJogo(review.jogo_id) : '';
+    $('[data-titulo]', form).textContent = review ? `Editando review de ${nome}` : 'Review nova';
+    this.atualizarPlataformas(review ? review.plataforma : '');
+    this.atualizarPrevia();
+    abrirFicha(form);
+  },
+
+  /** Plataformas do jogo escolhido (ou todas, se o jogo não tiver nenhuma marcada). */
+  atualizarPlataformas(valorAtual) {
+    const jogo = estado.jogoPorId[campo($('#form-review'), 'jogo_id').value];
+    const plats = Consultas.plataformasDe(jogo).length ? Consultas.plataformasDe(jogo) : [...estado.plataformas];
+    if (valorAtual && !plats.includes(valorAtual)) plats.push(valorAtual);
+    const sel = $('#review-plataforma');
+    preencherSelect(sel, plats, 'Escolha');
+    if (valorAtual) sel.value = valorAtual;
+    else if (plats.length === 1) sel.value = plats[0];
+  },
+
+  atualizarPrevia() {
+    const form = $('#form-review');
+    $$('.estrelas', form).forEach(g => {
+      const valor = campo(form, g.dataset.chave).value;
+      sincronizarEstrelas(g, valor);
+      $(`[data-saida="${g.dataset.chave}"]`, form).textContent = valor ? formatarNota(valor) : '–';
+    });
+    $('#review-previa').textContent = formatarNota(Consultas.notaFinal(lerFormulario(form)));
+  },
+
+  async salvar(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const dados = lerFormulario(form);
+    dados.comentario = this.editor.obterHtml();
+    const faltando = estado.constantes.categorias.filter(c => !dados[c.chave]).map(c => c.rotulo);
+    if (faltando.length) { avisar(`Falta preencher: ${faltando.join(', ')}.`, true); return; }
+    if (await executar('salvarReview', [dados], dados.id ? 'Review atualizada.' : 'Review salva.')) fecharFicha(form);
+  }
+};
+</script>

@@ -1,0 +1,46 @@
+<script>
+/* =====================================================================
+   js_ajustes — página Ajustes: pesos das categorias e pasta do Drive.
+   ===================================================================== */
+
+Paginas.ajustes = {
+  iniciar() {
+    const formPesos = $('#form-pesos');
+    formPesos.addEventListener('input', () => this.atualizarSoma());
+    formPesos.addEventListener('submit', async e => {
+      e.preventDefault();
+      await executar('salvarPesos', [lerFormulario(e.currentTarget)], 'Pesos salvos. As notas foram recalculadas.');
+    });
+    $('#form-ajustes').addEventListener('submit', async e => {
+      e.preventDefault();
+      await executar('salvarAjustes', [lerFormulario(e.currentTarget)], 'Pasta salva.');
+    });
+  },
+
+  renderizar() {
+    $('#pesos-linhas').innerHTML = estado.constantes.categorias.map(c => `<tr>
+      <td><label for="peso-${c.chave}">${esc(c.rotulo)}</label></td>
+      <td class="centro"><input type="number" id="peso-${c.chave}" class="campo-linha campo-peso" min="0" step="any"
+        name="${c.chave}" value="${esc(estado.pesos[c.chave])}" required></td>
+      <td class="num" data-pct="${c.chave}"></td>
+    </tr>`).join('');
+    this.atualizarSoma();
+
+    const { pasta_drive_id: id, pasta_nome: nome } = estado.ajustes || {};
+    campo($('#form-ajustes'), 'pasta_drive_id').value = id || '';
+    $('#ajustes-pasta-status').textContent = id
+      ? `Pasta atual: ${nome || id}`
+      : 'Nenhuma pasta escolhida: o envio de capas está desligado.';
+  },
+
+  atualizarSoma() {
+    const form = $('#form-pesos');
+    const valores = Object.fromEntries(estado.constantes.categorias.map(c => [c.chave, Number(campo(form, c.chave).value) || 0]));
+    const soma = Object.values(valores).reduce((a, b) => a + b, 0);
+    $('#pesos-soma').textContent = String(soma).replace('.', ',');
+    Object.entries(valores).forEach(([chave, v]) => {
+      $(`[data-pct="${chave}"]`).textContent = soma ? `${(v / soma * 100).toFixed(1).replace('.', ',')}%` : '–';
+    });
+  }
+};
+</script>

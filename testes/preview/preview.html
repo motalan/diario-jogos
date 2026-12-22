@@ -1,0 +1,3124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="fontes/fontes.css">
+  <style>
+/* =====================================================================
+   css_base — identidade "Diário de jogos": papel quadriculado, tinta azul,
+   margem vermelha e anotações à mão. Tokens, tipografia, botões e campos.
+   ===================================================================== */
+:root {
+  --papel: #EEF1F4;
+  --papel-claro: #F7F8FA;
+  --grade: rgba(40, 70, 140, .07);
+  --tinta: #1C2E5A;
+  --tinta-10: rgba(28, 46, 90, .10);
+  --tinta-18: rgba(28, 46, 90, .18);
+  --tinta-35: rgba(28, 46, 90, .35);
+  --lapis: #5A6480;
+  --margem: #C8323C;
+  --vermelho: #B02A33;
+  --verde: #1F7A5A;
+  --ouro: #8F6300;
+  --margem-x: 132px;
+  --fonte: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fonte-mao: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; color: var(--tinta); font: 16px/1.55 var(--fonte);
+  background-color: var(--papel);
+  background-image: linear-gradient(var(--grade) 1px, transparent 1px), linear-gradient(90deg, var(--grade) 1px, transparent 1px);
+  background-size: 24px 24px;
+  min-height: 100vh;
+}
+/* a linha vermelha da margem do caderno */
+body::before {
+  content: ''; position: fixed; top: 0; bottom: 0; left: var(--margem-x);
+  width: 2px; background: var(--margem); opacity: .55; pointer-events: none;
+}
+::selection { background: rgba(28, 46, 90, .18); }
+:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+
+.folha { max-width: 1240px; padding: 34px 56px 80px calc(var(--margem-x) + 36px); }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pular { position: absolute; left: -999px; top: 8px; background: var(--tinta); color: var(--papel); padding: 8px 14px; z-index: 100; }
+.pular:focus { left: calc(var(--margem-x) + 12px); }
+
+/* ---------- Cabeçalho e navegação ---------- */
+.topo { display: flex; align-items: baseline; justify-content: space-between; gap: 12px 28px; flex-wrap: wrap; margin-bottom: 38px; }
+.titulo { font-size: 2.1rem; line-height: 1.1; margin: 0; letter-spacing: -.01em; }
+#abas { display: flex; gap: 4px 24px; flex-wrap: wrap; }
+#abas button {
+  font: inherit; color: var(--lapis); background: none; border: 0; padding: 2px 0;
+  cursor: pointer; border-bottom: 2px solid transparent;
+}
+#abas button:hover { color: var(--tinta); }
+#abas button.atual { color: var(--tinta); font-weight: 700; border-bottom-color: var(--tinta); }
+
+/* ---------- Texto ---------- */
+h2, h3, h4 { margin: 0; line-height: 1.25; }
+.bloco h3, .grupo h3, .mes-sessoes h3, .ficha h3 { font-size: 1.15rem; margin-bottom: 14px; }
+.qtd { font-weight: 400; color: var(--lapis); font-size: 1rem; margin-left: 6px; }
+.suave { color: var(--lapis); }
+.dica { color: var(--lapis); font-size: .9rem; margin: 6px 0 12px; }
+.num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.centro { text-align: center; }
+.vazio { color: var(--lapis); font-style: italic; margin: 8px 0 24px; }
+.nota-mao { font-family: var(--fonte-mao); font-weight: 500; color: var(--lapis); font-size: 1.25rem; line-height: 1.15; margin: 0; }
+.nota-mao.ouro { color: var(--ouro); font-weight: 700; }
+
+/* anotações na margem esquerda */
+.com-margem { position: relative; }
+.margem {
+  position: absolute; right: calc(100% + 50px); width: calc(var(--margem-x) - 30px);
+  text-align: right; top: 2px; margin: 0;
+}
+
+/* ---------- Botões ---------- */
+.botao {
+  font: inherit; font-weight: 700; color: var(--papel); background: var(--tinta);
+  border: 0; border-radius: 3px; padding: 8px 16px; cursor: pointer; white-space: nowrap;
+}
+.botao:hover { background: #263d75; }
+.botao-texto {
+  font: inherit; color: var(--tinta); background: none; border: 0; padding: 4px 2px; cursor: pointer;
+  text-decoration: underline; text-decoration-color: var(--tinta-35); text-underline-offset: 3px;
+}
+.botao-texto:hover { text-decoration-color: currentColor; }
+.botao-texto.perigo { color: var(--vermelho); text-decoration-color: rgba(176, 42, 51, .35); }
+.botao-inline {
+  font: inherit; color: var(--tinta); background: none; border: 0; padding: 0; cursor: pointer;
+  border-bottom: 1.5px dashed var(--lapis);
+}
+.botao-inline:hover { border-bottom-style: solid; }
+
+/* ---------- Campos (sublinhados, como escrever na linha do caderno) ---------- */
+.campo { display: flex; flex-direction: column; gap: 2px; margin: 0 0 14px; min-width: 0; border: 0; padding: 0; }
+.rotulo { color: var(--lapis); font-size: .88rem; }
+fieldset.campo > legend { padding: 0; margin-bottom: 6px; }
+.campo-linha, select {
+  font: inherit; color: var(--tinta); background: transparent;
+  border: 0; border-bottom: 1.5px solid var(--tinta-35); border-radius: 0;
+  padding: 6px 2px; width: 100%;
+}
+textarea.campo-linha { resize: vertical; line-height: 1.5; }
+.campo-linha::placeholder { color: #8890A6; }
+.campo-linha:focus, select:focus { outline: none; border-bottom-color: var(--tinta); background: rgba(255, 255, 255, .55); }
+.campo-linha:focus-visible, select:focus-visible { box-shadow: 0 2px 0 var(--tinta); }
+select {
+  appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 24px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%231C2E5A' stroke-width='1.6'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 4px center; background-size: 11px;
+}
+select:focus { background-color: rgba(255, 255, 255, .55); }
+input[type=checkbox], input[type=radio] { accent-color: var(--tinta); width: 16px; height: 16px; margin: 0; }
+
+/* select e campo dentro de uma frase ("Mostrando o ano de 2026") */
+.select-inline, .campo-inline {
+  width: auto; display: inline-block; font: inherit; color: var(--tinta);
+  border-bottom: 1.5px dashed var(--lapis); padding: 0 20px 0 0; background-position: right 2px center;
+}
+.campo-inline { width: 7.4em; padding-right: 0; background-image: none; }
+
+.linha-campos { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.linha-campos > .campo { flex: 1 1 140px; }
+.linha-campos > .campo.largo { flex: 3 1 240px; }
+
+/* ---------- Ficha (formulário aberto na página) ---------- */
+.ficha {
+  background: var(--papel-claro); border: 1px solid var(--tinta-18); border-radius: 2px;
+  padding: 20px 24px 18px; margin: 0 0 34px; max-width: 980px;
+}
+.ficha-acoes { display: flex; justify-content: flex-end; align-items: center; gap: 18px; margin-top: 8px; }
+
+/* ---------- Barra de ações (filtros + botão principal) ---------- */
+.barra-acoes { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-end; margin: -10px 0 14px; }
+.barra-acoes select, .barra-acoes .busca { width: auto; min-width: 150px; }
+.barra-acoes .busca { flex: 0 1 240px; }
+.barra-acoes .botao { margin-left: auto; }
+.contagem { color: var(--lapis); margin: 0 0 26px; font-size: .95rem; }
+
+/* ---------- Aviso e carregamento ---------- */
+.aviso {
+  position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 12px); z-index: 90;
+  background: var(--tinta); color: var(--papel); padding: 10px 18px; border-radius: 3px;
+  max-width: min(560px, 92vw); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+}
+.aviso.visivel { opacity: 1; transform: translate(-50%, 0); }
+.aviso.erro { background: var(--vermelho); }
+.barra-carregando { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 95; overflow: hidden; visibility: hidden; }
+.barra-carregando::after {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 30%; background: var(--tinta);
+  animation: correr 1.1s ease-in-out infinite;
+}
+body.ocupado .barra-carregando { visibility: visible; }
+body.ocupado { cursor: progress; }
+@keyframes correr { from { left: -30%; } to { left: 100%; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .aviso { transition: none; }
+  .barra-carregando::after { animation: none; left: 0; width: 100%; opacity: .5; }
+}
+
+/* ---------- Celular: a margem encolhe e as anotações entram no texto ---------- */
+@media (max-width: 760px) {
+  :root { --margem-x: 14px; }
+  .folha { padding: 22px 18px 72px 34px; }
+  .titulo { font-size: 1.7rem; }
+  .margem { position: static; width: auto; text-align: left; margin-bottom: 6px; }
+  .barra-acoes .botao { margin-left: 0; width: 100%; }
+  .barra-acoes select, .barra-acoes .busca { flex: 1 1 45%; min-width: 0; }
+  .ficha { padding: 16px 14px; }
+}
+</style>
+
+  <style>
+/* =====================================================================
+   css_componentes — capas, gráficos, calendário, dica flutuante,
+   seletores de data/hora, estrelas e editor de texto.
+   ===================================================================== */
+
+/* ---------- Capas ---------- */
+.capa {
+  width: 44px; height: 60px; flex: none; border-radius: 2px; overflow: hidden; display: flex;
+  align-items: center; justify-content: center; background: var(--papel-claro);
+  box-shadow: 0 0 0 1px var(--tinta-35); color: var(--lapis); font-weight: 700;
+}
+.capa img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.capa.sem-imagem { background: repeating-linear-gradient(135deg, var(--papel-claro) 0 6px, var(--tinta-10) 6px 7px); }
+.capa.grande { width: 120px; height: 164px; font-weight: 400; font-size: .85rem; }
+
+/* ---------- Listas pontilhadas ("Elden Ring ........ 62h") ---------- */
+.pontilhado { list-style: none; margin: 0; padding: 0; }
+.pontilhado li, .pontilhado > div { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; }
+.pontilhado dt, .pontilhado dd { margin: 0; }
+.pontilhado .pontos { flex: 1; min-width: 16px; border-bottom: 2px dotted var(--tinta-35); transform: translateY(-4px); }
+.pontilhado strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pontilhado small { font-weight: 400; color: var(--lapis); margin-left: 6px; }
+
+/* ---------- Gráfico de barras (uma série, tinta azul) ---------- */
+.barras { display: grid; gap: 8px; align-items: end; height: 170px; border-bottom: 2px solid var(--tinta); }
+.barras .coluna { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; cursor: default; }
+.barras .barra { display: block; background: var(--tinta); border-radius: 2px 2px 0 0; min-height: 0; }
+.barras .coluna:hover .barra { background: #34508f; }
+.barras .valor { text-align: center; font-size: .78rem; color: var(--lapis); font-variant-numeric: tabular-nums; min-height: 1.2em; }
+.rotulos-barras { display: grid; gap: 8px; font-size: .78rem; color: var(--lapis); text-align: center; margin-top: 6px; }
+
+/* ---------- Gráfico de linha (uma série, tinta azul) ---------- */
+.grafico-linha { display: block; overflow: visible; }
+.linha-base { stroke: var(--tinta); stroke-width: 2; }
+.linha-traco { fill: none; stroke: var(--tinta); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ponto circle { fill: var(--tinta); stroke: var(--papel); stroke-width: 2; transition: r .12s; }
+.ponto text { fill: var(--lapis); font: 12px var(--fonte); text-anchor: middle; font-variant-numeric: tabular-nums; }
+.alvo-ponto { fill: transparent; }
+.ponto .guia { stroke: var(--tinta-35); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0; }
+.ponto:hover .guia { opacity: 1; }
+.ponto:hover circle { r: 6.5; }
+.rotulos-linha { gap: 0; }
+@media (prefers-reduced-motion: reduce) { .ponto circle { transition: none; } }
+
+/* ---------- Calendário de dias jogados ---------- */
+.calendario { display: grid; grid-template-columns: repeat(6, max-content); gap: 22px 40px; }
+.mes h4 { font-size: .82rem; font-weight: 700; color: var(--lapis); margin: 0 0 6px; }
+.dias { display: grid; grid-template-columns: repeat(7, 12px); gap: 3px; }
+.dia { width: 12px; height: 12px; border: 1px solid var(--tinta-18); border-radius: 2px; display: inline-block; }
+.dia.n1 { background: rgba(28, 46, 90, .28); border-color: transparent; }
+.dia.n2 { background: rgba(28, 46, 90, .58); border-color: transparent; }
+.dia.n3 { background: var(--tinta); border-color: transparent; }
+.dia.sem-dia { border: 0; }
+.legenda-cal { display: flex; align-items: center; gap: 5px; color: var(--lapis); font-size: .85rem; margin: 14px 0 0; }
+
+/* ---------- Dica flutuante ---------- */
+.dica-flutuante {
+  position: absolute; z-index: 80; pointer-events: none; white-space: nowrap;
+  background: var(--tinta); color: var(--papel); font-size: .85rem; padding: 5px 10px; border-radius: 3px;
+}
+
+/* ---------- Campos de data e hora ---------- */
+.campo-seletor { cursor: pointer; font-variant-numeric: tabular-nums; padding-right: 26px;
+  background-repeat: no-repeat; background-position: right 2px center; background-size: 15px; }
+.campo-data { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235A6480' stroke-width='2' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E"); }
+.campo-hora { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235A6480' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); }
+.campo-inline.campo-seletor { padding-right: 22px; background-size: 13px; }
+.campo-seletor.invalido { border-bottom-color: var(--vermelho); }
+
+.seletor-pop {
+  position: absolute; z-index: 70; background: var(--papel-claro); border: 1px solid var(--tinta-35);
+  border-radius: 3px; padding: 10px; box-shadow: 0 10px 24px rgba(28, 46, 90, .16); user-select: none;
+}
+.seletor-pop button { font: inherit; color: var(--tinta); background: none; border: 0; cursor: pointer; }
+.seletor-rodape { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--tinta-18); }
+.seletor-pop .seletor-rodape .botao { color: var(--papel); background: var(--tinta); padding: 5px 14px; }
+.cal-topo { display: flex; align-items: center; gap: 2px; margin-bottom: 6px; }
+.cal-titulo { flex: 1; text-align: center; font-weight: 700; }
+.seletor-pop .cal-nav { width: 30px; height: 30px; border-radius: 3px; color: var(--lapis); font-size: 1.05rem; }
+.seletor-pop .cal-nav:hover { background: var(--tinta-10); color: var(--tinta); }
+.cal-semana, .cal-dias { display: grid; grid-template-columns: repeat(7, 36px); gap: 2px; }
+.cal-semana span { text-align: center; font-size: .75rem; color: var(--lapis); padding: 4px 0; }
+.seletor-pop .dia {
+  width: auto; height: 34px; border: 0; border-radius: 50%; font-size: .9rem; font-variant-numeric: tabular-nums;
+}
+.seletor-pop .dia:hover { background: var(--tinta-10); }
+.seletor-pop .dia.fora { color: #A1A8B8; }
+.seletor-pop .dia.hoje { box-shadow: inset 0 0 0 1.5px var(--margem); } /* hoje: circulado de vermelho */
+.seletor-pop .dia.selecionado { background: var(--tinta); color: var(--papel); font-weight: 700; box-shadow: none; }
+.hora-colunas { display: flex; gap: 8px; }
+.hora-coluna { width: 80px; }
+.hora-titulo { text-align: center; font-size: .78rem; color: var(--lapis); padding: 2px 0 6px; }
+.hora-lista { height: 216px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
+  scrollbar-width: thin; scrollbar-color: var(--tinta-35) transparent; }
+.seletor-pop .opcao-hora { padding: 6px 0; border-radius: 3px; font-variant-numeric: tabular-nums; flex: none; }
+.seletor-pop .opcao-hora:hover { background: var(--tinta-10); }
+.seletor-pop .opcao-hora.selecionado { background: var(--tinta); color: var(--papel); font-weight: 700; }
+
+/* ---------- Estrelas ---------- */
+.estrelas { display: inline-flex; gap: 2px; width: max-content; }
+.estrelas:not(.leitura) { cursor: pointer; border-radius: 3px; touch-action: manipulation; }
+.estrela { position: relative; width: 24px; height: 24px; flex: none; }
+.estrela svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.estrela .vazia svg { fill: none; stroke: var(--tinta-35); stroke-width: 1.3; }
+.estrela .cheia { position: absolute; inset: 0; overflow: hidden; width: 0; }
+.estrela .cheia svg { width: 24px; fill: var(--tinta); }
+.estrelas.previa-hover .estrela .cheia svg { fill: #4a64a3; }
+.estrelas.leitura .estrela { width: 12px; height: 12px; }
+.estrelas.leitura .estrela .cheia svg { width: 12px; }
+.estrelas.leitura .estrela .vazia svg { stroke-width: 1.6; }
+
+/* ---------- Editor de texto ---------- */
+.campo-rico { margin: 6px 0 14px; }
+.campo-rico > .rotulo { display: block; margin-bottom: 4px; }
+.editor { border: 1px solid var(--tinta-18); border-radius: 2px; background: #fff; }
+.editor:focus-within { border-color: var(--tinta); }
+.barra-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--tinta-18); }
+.barra-editor button { font: inherit; font-size: .88rem; color: var(--tinta); background: none; border: 0; border-radius: 3px; padding: 3px 9px; min-width: 30px; cursor: pointer; }
+.barra-editor button:hover { background: var(--tinta-10); }
+.barra-editor button.ativo { background: var(--tinta); color: var(--papel); }
+.barra-editor .separador { width: 1px; height: 18px; background: var(--tinta-18); margin: 0 4px; }
+.barra-link { display: flex; gap: 10px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--tinta-18); }
+.barra-link input { flex: 1; font: inherit; border: 0; border-bottom: 1.5px solid var(--tinta-35); padding: 4px 2px; background: transparent; color: var(--tinta); }
+.barra-link .botao { padding: 5px 12px; }
+.area-editor { min-height: 96px; max-height: 360px; overflow-y: auto; padding: 10px 12px; outline: none; }
+.area-editor:empty::before { content: attr(data-placeholder); color: #8890A6; pointer-events: none; }
+
+/* texto formatado (editor e exibição) */
+.texto-rico p { margin: 0 0 .5em; }
+.texto-rico p:last-child { margin-bottom: 0; }
+.texto-rico ul, .texto-rico ol { margin: .25em 0 .5em; padding-left: 1.4em; }
+.texto-rico li { margin: .1em 0; }
+.texto-rico a { color: var(--tinta); text-decoration-color: var(--tinta-35); text-underline-offset: 2px; }
+.comentario { color: var(--lapis); border-left: 2px solid var(--tinta-18); padding: 2px 0 2px 12px; margin: 8px 0 4px; max-width: 72ch; overflow-wrap: anywhere; }
+.comentario strong { color: var(--tinta); }
+
+/* tabela simples (números mês a mês) */
+.tabela-simples { border-collapse: collapse; min-width: 360px; }
+.tabela-simples th, .tabela-simples td { padding: 6px 14px 6px 0; border-bottom: 1px solid var(--tinta-10); text-align: left; }
+.tabela-simples th { color: var(--lapis); font-weight: 400; font-size: .88rem; }
+.tabela-simples .num { text-align: right; }
+</style>
+
+  <style>
+/* =====================================================================
+   css_paginas — layout de cada página.
+   ===================================================================== */
+
+/* ---------- Resumo ---------- */
+.abertura { margin-bottom: 44px; }
+.frase { font-size: 2rem; line-height: 1.35; max-width: 34ch; margin: 0 0 10px; }
+.frase b { font-weight: 700; border-bottom: 3px solid var(--tinta-18); }
+.frase .botao-inline { font-weight: 700; }
+.frase-menor { font-size: 1.15rem; margin: 0; max-width: 60ch; }
+.frase-menor b { font-weight: 700; }
+.filtro-periodo { color: var(--lapis); margin: 0; }
+.bloco { margin-bottom: 46px; }
+.grade-resumo { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 0 64px; }
+.grade-resumo > .bloco { min-width: 0; }
+.tabela-dados { margin: -14px 0 42px; }
+.tabela-dados summary { cursor: pointer; color: var(--lapis); text-decoration: underline; text-decoration-color: var(--tinta-35); text-underline-offset: 3px; }
+.tabela-dados[open] summary { margin-bottom: 12px; }
+
+/* ---------- Biblioteca ---------- */
+.grupo { margin-bottom: 38px; }
+.grupo h3 { margin-bottom: 4px; }
+.entrada-jogo {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) 170px 96px 64px auto; gap: 18px;
+  align-items: center; padding: 10px 0; border-bottom: 1px solid var(--tinta-10);
+}
+.entrada-jogo .nome { font-size: 1.06rem; }
+.entrada-jogo .nota-mao { font-size: 1.15rem; }
+.entrada-plat { color: var(--lapis); font-size: .92rem; }
+.entrada-plat .nota-mao { display: block; font-size: 1.05rem; }
+.entrada-nota strong { font-size: 1.18rem; }
+.entrada-nota small { color: var(--lapis); }
+.entrada-acoes { display: flex; gap: 12px; justify-content: flex-end; font-size: .9rem; }
+.entrada-acoes .botao-texto { color: var(--lapis); text-decoration: none; }
+.entrada-acoes .botao-texto:hover, .entrada-acoes .botao-texto:focus-visible { color: var(--tinta); text-decoration: underline; }
+.entrada-acoes .botao-texto.perigo:hover, .entrada-acoes .botao-texto.perigo:focus-visible { color: var(--vermelho); }
+.entrada-jogo.abandonado .nome { text-decoration: line-through; text-decoration-color: var(--margem); text-decoration-thickness: 2px; color: var(--lapis); }
+.entrada-jogo.abandonado .capa img { filter: grayscale(.85); opacity: .75; }
+.entrada-jogo.platinado .entrada-nota strong { color: var(--ouro); }
+
+.ficha-jogo { display: grid; grid-template-columns: 124px 1fr; gap: 24px; }
+.ficha-capa { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.ficha-capa .arquivo { cursor: pointer; }
+.marcacoes { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.marcacao { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+
+/* ---------- Sessões ---------- */
+.resumo-sessoes { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px 56px; align-items: start; margin-bottom: 30px; }
+.resumo-sessoes .curto { max-width: 420px; }
+.mes-sessoes { margin-bottom: 34px; }
+.mes-sessoes h3 { margin-bottom: 4px; }
+.entrada-sessao { padding: 10px 0; border-bottom: 1px solid var(--tinta-10); }
+.data-margem { font-family: var(--fonte-mao); font-size: 1.25rem; line-height: 1.3; color: var(--lapis); top: 9px; }
+.data-margem .dia-num { font-family: var(--fonte); font-weight: 700; font-size: 1.3rem; color: var(--tinta); margin-right: 2px; }
+.sessao-linha { display: grid; grid-template-columns: minmax(0, 1fr) 160px 80px auto; gap: 18px; align-items: baseline; }
+.sessao-linha .data-inline { display: none; }
+.sessao-jogo { font-size: 1.04rem; }
+.sessao-horario { color: var(--lapis); font-variant-numeric: tabular-nums; }
+.sessao-duracao { font-weight: 700; }
+.comentario-sessao { margin-top: 6px; }
+
+/* ---------- Reviews ---------- */
+.notas { margin: 4px 0 18px; border-top: 1px solid var(--tinta-10); }
+.linha-nota { display: grid; grid-template-columns: 160px auto 44px; gap: 6px 16px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--tinta-10); max-width: 560px; }
+.linha-nota output { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.escolha { display: flex; gap: 22px; }
+.escolha label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+.previa { margin: 4px 0 8px; font-size: 1.05rem; }
+.previa strong { font-size: 1.8rem; margin-left: 10px; vertical-align: -2px; }
+
+.entrada-review {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 0 18px; align-items: start;
+  padding: 18px 0; border-bottom: 1px solid var(--tinta-10); max-width: 940px;
+}
+.entrada-review > .capa { grid-row: 1 / span 2; }
+.review-cabeca { grid-column: 2; grid-row: 1; }
+.review-corpo { grid-column: 2; grid-row: 2; }
+.entrada-review .nota-final { grid-column: 3; grid-row: 1; }
+.entrada-review h3 { font-size: 1.15rem; }
+.entrada-review .meta { color: var(--lapis); margin: 0 0 10px; font-size: .92rem; }
+.review-notas { display: grid; grid-template-columns: repeat(2, max-content); gap: 4px 44px; margin: 0 0 6px; }
+.nota-cat { display: grid; grid-template-columns: 122px auto; align-items: center; gap: 12px; font-size: .9rem; }
+.nota-cat dt { color: var(--lapis); white-space: nowrap; }
+.nota-cat dd { margin: 0; display: flex; align-items: center; gap: 8px; }
+.nota-cat .num { min-width: 2.2em; font-weight: 700; color: var(--tinta); }
+.sim-nao { font-weight: 700; }
+.entrada-review .entrada-acoes { justify-content: flex-start; margin-top: 6px; }
+.nota-final { font-size: 2.3rem; font-weight: 700; line-height: 1; margin: 0; font-variant-numeric: tabular-nums; }
+
+/* ---------- Ajustes ---------- */
+.tabela-pesos { border-collapse: collapse; width: 100%; max-width: 560px; margin: 6px 0 8px; }
+.tabela-pesos th { font-weight: 400; color: var(--lapis); font-size: .88rem; text-align: left; padding: 6px 0; border-bottom: 1px solid var(--tinta-18); }
+.tabela-pesos td { padding: 6px 0; border-bottom: 1px solid var(--tinta-10); }
+.tabela-pesos tfoot td { border-bottom: 0; font-weight: 700; padding-top: 10px; }
+.tabela-pesos .centro { text-align: center; }
+.tabela-pesos .num { text-align: right; }
+.campo-peso { width: 72px; text-align: center; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+.campo-peso::-webkit-inner-spin-button, .campo-peso::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+#form-ajustes .campo { max-width: 560px; }
+
+/* ---------- Celular ---------- */
+@media (max-width: 900px) {
+  .grade-resumo, .resumo-sessoes { grid-template-columns: minmax(0, 1fr); }
+  .calendario { grid-template-columns: repeat(3, max-content); }
+}
+@media (max-width: 760px) {
+  .frase { font-size: 1.5rem; }
+  .calendario { grid-template-columns: repeat(3, max-content); gap: 18px 14px; }
+  .entrada-jogo { grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: 'capa info nota' 'capa plat tempo' 'capa acoes acoes'; gap: 2px 14px; }
+  .entrada-jogo .capa { grid-area: capa; align-self: start; }
+  .entrada-info { grid-area: info; }
+  .entrada-plat { grid-area: plat; }
+  .entrada-tempo { grid-area: tempo; }
+  .entrada-nota { grid-area: nota; }
+  .entrada-jogo .entrada-acoes { grid-area: acoes; justify-content: flex-start; }
+  .data-margem { display: none; }
+  .sessao-linha { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+  .sessao-linha .data-inline { display: block; grid-column: 1 / -1; color: var(--lapis); font-size: .9rem; }
+  .sessao-linha .sessao-jogo { grid-column: 1 / -1; }
+  .sessao-linha .entrada-acoes { grid-column: 1 / -1; justify-content: flex-start; }
+  .ficha-jogo { grid-template-columns: 1fr; }
+  .linha-nota { grid-template-columns: 1fr 40px; }
+  .linha-nota .rotulo-nota { grid-column: 1 / -1; }
+  .estrelas:not(.leitura) .estrela { width: 22px; height: 22px; }
+  .estrelas:not(.leitura) .estrela .cheia svg { width: 22px; }
+  .review-notas { grid-template-columns: 1fr; }
+  .nota-cat { grid-template-columns: 112px auto; }
+  .entrada-review { gap: 0 14px; }
+  .entrada-review > .capa { grid-row: 1; }
+  .review-corpo { grid-column: 1 / -1; margin-top: 10px; }
+  .entrada-review .nota-final { font-size: 1.8rem; }
+}
+</style>
+
+<script>
+/* Simulação do Apps Script no navegador (só para o preview). */
+(function () {
+  class Aba {
+    constructor() { this.dados = []; this.maxLinhas = 1000; }
+    getLastRow() { return this.dados.length; }
+    getMaxRows() { return this.maxLinhas; }
+    insertRowsAfter(_, n) { this.maxLinhas += n; }
+    setFrozenRows() {}
+    deleteRow(n) { this.dados.splice(n - 1, 1); }
+    getRange(l, c, nl = 1, nc = 1) {
+      const aba = this;
+      const f = {
+        getValues() {
+          const out = [];
+          for (let i = 0; i < nl; i++) {
+            const linha = aba.dados[l - 1 + i] || [];
+            out.push(Array.from({ length: nc }, (_, j) => (linha[c - 1 + j] ?? '')));
+          }
+          return out;
+        },
+        getDisplayValues() { return f.getValues().map(r => r.map(String)); },
+        setValues(v) {
+          v.forEach((linha, i) => {
+            while (aba.dados.length < l + i) aba.dados.push([]);
+            linha.forEach((x, j) => { aba.dados[l - 1 + i][c - 1 + j] = x; });
+          });
+          return f;
+        },
+        setNumberFormats() { return f; },
+        setFontWeight() { return f; },
+        clearContent() {
+          for (let i = 0; i < nl; i++) { const r = aba.dados[l - 1 + i]; if (r) for (let j = 0; j < nc; j++) r[c - 1 + j] = ''; }
+          while (aba.dados.length && aba.dados[aba.dados.length - 1].every(x => x === '')) aba.dados.pop();
+          return f;
+        }
+      };
+      return f;
+    }
+  }
+  const abas = (window.__abas = {});
+  let n = 0;
+  const pad = x => String(x).padStart(2, '0');
+  window.SpreadsheetApp = { getActiveSpreadsheet: () => ({ getSheetByName: k => abas[k] || null, insertSheet: k => (abas[k] = new Aba()) }) };
+  window.DriveApp = {
+    Access: {}, Permission: {},
+    getFolderById: () => ({ getName: () => 'Capas do diário', createFile: () => { const id = 'capa-' + (++n); return { getId: () => id, setSharing() {} }; } }),
+    getFileById: () => ({ setTrashed() {} })
+  };
+  window.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
+  window.Session = { getScriptTimeZone: () => 'America/Sao_Paulo' };
+  window.Utilities = {
+    getUuid: () => 'id-' + (++n),
+    formatDate: d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+    base64Decode: s => Uint8Array.from(atob(s), ch => ch.charCodeAt(0)),
+    newBlob: () => ({})
+  };
+  window.console.warn = () => {};
+
+  // google.script.run: chama a função do "servidor" com cópia JSON dos dados, de forma assíncrona
+  const runner = (ok, falha) => new Proxy({}, {
+    get: (_, nome) => (...args) => setTimeout(() => {
+      try { ok(JSON.parse(JSON.stringify(window[nome](...JSON.parse(JSON.stringify(args)))))); }
+      catch (e) { (falha || console.error)(new Error(e.message)); }
+    }, 30)
+  });
+  window.google = { script: { run: { withSuccessHandler: ok => ({ withFailureHandler: falha => runner(ok, falha) }) } } };
+
+  // Capas de exemplo (gradientes) no lugar das imagens do Drive
+  const cores = [['#3b2a6b', '#c9a227'], ['#5c1a1a', '#e05d2c'], ['#1b2433', '#7fb3d5'], ['#1d3c6e', '#e86fa8'],
+    ['#3a1037', '#e0455f'], ['#214d2c', '#f2c14e'], ['#2b1d14', '#b07a3c'], ['#13324a', '#5ad1c8'], ['#1a1f4d', '#f08a3c']];
+  window.trocarCapasDeExemplo = function () {
+    window.urlImagem = function (id) {
+      const i = (parseInt(String(id).replace(/\D/g, ''), 10) || 0) % cores.length;
+      const [a, b] = cores[i];
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='240' height='360'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='${a}'/><stop offset='1' stop-color='${b}'/></linearGradient></defs><rect width='240' height='360' fill='url(#g)'/><circle cx='176' cy='84' r='50' fill='rgba(255,255,255,.16)'/><path d='M0 280 Q80 214 160 268 T240 246 V360 H0Z' fill='rgba(0,0,0,.28)'/></svg>`;
+      return 'data:image/svg+xml,' + encodeURIComponent(svg);
+    };
+    window.urlImagemReserva = window.urlImagem;
+  };
+})();
+
+// ---- Config.gs ----
+/**
+ * Config.gs — constantes do domínio e definição das abas (o "esquema" do banco).
+ * Mudou uma regra fixa do app? É aqui.
+ */
+
+const STATUS = ['Na fila', 'Jogando', 'Zerado', 'Platinado', 'Abandonado'];
+
+/** Status que saíram do app e para qual status atual eles são convertidos automaticamente. */
+const STATUS_MIGRADOS = { 'Quero jogar': 'Na fila' };
+
+/** Categorias da review. O fator replay é Sim/Não: Sim = 10, Não = 0. */
+const CATEGORIAS = [
+  { chave: 'jogabilidade', rotulo: 'Jogabilidade' },
+  { chave: 'historia', rotulo: 'História' },
+  { chave: 'direcao_arte', rotulo: 'Direção de arte' },
+  { chave: 'trilha_sonora', rotulo: 'Trilha sonora' },
+  { chave: 'acessibilidade', rotulo: 'Acessibilidade' },
+  { chave: 'fator_replay', rotulo: 'Fator replay', booleano: true }
+];
+
+const PESOS_PADRAO = {
+  jogabilidade: 30,
+  historia: 20,
+  direcao_arte: 15,
+  trilha_sonora: 15,
+  acessibilidade: 10,
+  fator_replay: 10
+};
+
+const LIMITES = {
+  notaMin: 0.5,
+  notaMax: 10,
+  comentarioMaxCaracteres: 20000,
+  imagemMaxBytes: 5 * 1024 * 1024,
+  esperaLockMs: 10000
+};
+
+const MIME_IMAGEM = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+
+/**
+ * Esquema das abas.
+ * - colunas: novas colunas entram SEMPRE no final, para não desalinhar dados já gravados.
+ * - numericas: coluna -> formato numérico da célula; as demais são texto puro ('@'),
+ *   o que impede o Sheets de converter datas e horas sozinho.
+ * - chave: coluna usada como identificador (só nas abas com registros individuais).
+ */
+const TABELAS = {
+  jogos: {
+    nome: 'Jogos',
+    chave: 'id',
+    colunas: ['id', 'nome', 'plataformas', 'possui', 'status', 'data_adicao', 'observacoes', 'imagem_id'],
+    numericas: {}
+  },
+  sessoes: {
+    nome: 'Sessoes',
+    chave: 'id',
+    colunas: ['id', 'jogo_id', 'data', 'inicio', 'fim', 'duracao_min', 'comentario'],
+    numericas: { duracao_min: '0' }
+  },
+  reviews: {
+    nome: 'Reviews',
+    chave: 'id',
+    colunas: ['id', 'jogo_id', 'data', 'plataforma', 'jogabilidade', 'historia', 'direcao_arte',
+      'trilha_sonora', 'acessibilidade', 'fator_replay', 'comentario'],
+    numericas: { jogabilidade: '0.0', historia: '0.0', direcao_arte: '0.0', trilha_sonora: '0.0', acessibilidade: '0.0' }
+  },
+  config: {
+    nome: 'Config',
+    colunas: ['categoria', 'peso'],
+    numericas: { peso: '0.##' }
+  },
+  plataformas: {
+    nome: 'Plataformas',
+    colunas: ['nome'],
+    numericas: {}
+  },
+  ajustes: {
+    nome: 'Ajustes',
+    colunas: ['chave', 'valor'],
+    numericas: {}
+  }
+};
+
+/** Colunas de hora (HH:mm): usadas para corrigir células que alguém editou à mão na planilha. */
+const COLUNAS_HORA = ['inicio', 'fim'];
+
+// ---- Util.gs ----
+/**
+ * Util.gs — validações e funções pequenas usadas pelos serviços.
+ */
+
+const REGEX_DATA = /^\d{4}-\d{2}-\d{2}$/;
+const REGEX_HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Executa fn com exclusividade (evita duas gravações ao mesmo tempo) e lê dados frescos. */
+function comLock_(fn) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(LIMITES.esperaLockMs);
+  try {
+    Repositorio.esquecerCache();
+    return fn();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function texto_(v) {
+  return String(v == null ? '' : v).trim();
+}
+
+/** Remove repetidos sem diferenciar maiúsculas, mantendo a primeira grafia. */
+function unicos_(lista) {
+  const vistos = {};
+  return lista.filter(function (x) {
+    const k = String(x).toLowerCase();
+    if (!k || vistos[k]) return false;
+    vistos[k] = true;
+    return true;
+  });
+}
+
+function hoje_() {
+  return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+}
+
+function validarData_(data) {
+  if (!REGEX_DATA.test(data)) throw new Error('Informe uma data válida.');
+  return data;
+}
+
+function validarHora_(hora, rotulo) {
+  if (!REGEX_HORA.test(hora)) throw new Error('Informe o horário de ' + rotulo + ' no formato hh:mm.');
+  return hora;
+}
+
+/** Nota de 0,5 a 10, de meio em meio ponto. */
+function validarNota_(valor, rotulo) {
+  if (valor === '' || valor == null) throw new Error('Dê uma nota para ' + rotulo + '.');
+  const n = Number(String(valor).replace(',', '.'));
+  if (!isFinite(n) || n < LIMITES.notaMin || n > LIMITES.notaMax || Math.round(n * 2) !== n * 2) {
+    throw new Error(rotulo + ': a nota deve ir de 0,5 a 10, de meio em meio ponto.');
+  }
+  return n;
+}
+
+/** Duração em minutos. Fim menor que o início = a sessão passou da meia-noite. */
+function calcularDuracao_(inicio, fim) {
+  if (inicio === fim) throw new Error('O horário de fim deve ser diferente do início.');
+  const minutos = function (h) { const p = h.split(':'); return Number(p[0]) * 60 + Number(p[1]); };
+  let duracao = minutos(fim) - minutos(inicio);
+  if (duracao < 0) duracao += 24 * 60;
+  return duracao;
+}
+
+/**
+ * Comentários chegam como HTML já filtrado pelo navegador. Esta é a segunda barreira:
+ * remove blocos perigosos, atributos de evento e links javascript:/data:, e limita o tamanho.
+ */
+function limparComentario_(html) {
+  const limpo = texto_(html)
+    .replace(/<(script|style|iframe|object|embed|template)[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(href\s*=\s*["']?)\s*(javascript|data|vbscript):/gi, '$1#');
+  if (limpo.length > LIMITES.comentarioMaxCaracteres) {
+    throw new Error('O comentário está muito longo (máximo de 20.000 caracteres).');
+  }
+  return limpo;
+}
+
+// ---- Repositorio.gs ----
+/**
+ * Repositorio.gs — única camada que conversa com a planilha.
+ * O resto do código trabalha com objetos simples ({ id, nome, ... }) e não sabe de linhas e colunas.
+ *
+ * Cache por execução: cada chamada do app (google.script.run) é uma execução nova,
+ * então a mesma aba é lida da planilha no máximo uma vez por chamada, e o cache
+ * é descartado ao gravar ou ao entrar num lock.
+ */
+const Repositorio = (function () {
+  const abas = {};    // nome -> Sheet (já com cabeçalho conferido)
+  const linhas = {};  // nome -> registros lidos
+
+  function aba(t) {
+    if (abas[t.nome]) return abas[t.nome];
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sh = ss.getSheetByName(t.nome) || ss.insertSheet(t.nome);
+    const n = t.colunas.length;
+    if (sh.getLastRow() === 0) {
+      sh.getRange(1, 1, 1, n).setValues([t.colunas]).setFontWeight('bold');
+      sh.setFrozenRows(1);
+    } else {
+      // Migração: uma versão nova pode ter acrescentado colunas ao final
+      const cabecalho = sh.getRange(1, 1, 1, n).getDisplayValues()[0];
+      if (t.colunas.some(function (c, i) { return cabecalho[i] !== c; })) {
+        sh.getRange(1, 1, 1, n).setValues([t.colunas]).setFontWeight('bold');
+      }
+    }
+    abas[t.nome] = sh;
+    return sh;
+  }
+
+  function formatos(t) {
+    return t.colunas.map(function (c) { return t.numericas[c] || '@'; });
+  }
+
+  function paraObjeto(t, valores, exibidos, tz) {
+    const obj = {};
+    t.colunas.forEach(function (c, j) {
+      const v = valores[j];
+      if (t.numericas[c]) {
+        obj[c] = v === '' ? null : Number(String(v).replace(',', '.'));
+      } else if (v instanceof Date) {
+        // Célula editada à mão que o Sheets converteu em data/hora
+        if (COLUNAS_HORA.indexOf(c) >= 0) {
+          const m = exibidos[j].match(/^(\d{1,2}):(\d{2})/);
+          obj[c] = m ? ('0' + m[1]).slice(-2) + ':' + m[2] : exibidos[j];
+        } else {
+          obj[c] = Utilities.formatDate(v, tz, 'yyyy-MM-dd');
+        }
+      } else {
+        obj[c] = String(v).trim();
+      }
+    });
+    return obj;
+  }
+
+  function paraLinha(t, obj) {
+    return t.colunas.map(function (c) { return obj[c] == null ? '' : obj[c]; });
+  }
+
+  function lerDaPlanilha(t) {
+    const sh = aba(t);
+    const qtd = sh.getLastRow() - 1;
+    if (qtd < 1) return [];
+    const faixa = sh.getRange(2, 1, qtd, t.colunas.length);
+    const valores = faixa.getValues();
+    const exibidos = faixa.getDisplayValues();
+    const tz = Session.getScriptTimeZone();
+    return valores
+      .map(function (linha, i) { return paraObjeto(t, linha, exibidos[i], tz); })
+      .filter(function (o) { return o[t.colunas[0]]; }); // ignora linhas vazias
+  }
+
+  function escreverLinha(t, numeroLinha, obj) {
+    const faixa = aba(t).getRange(numeroLinha, 1, 1, t.colunas.length);
+    faixa.setNumberFormats([formatos(t)]);
+    faixa.setValues([paraLinha(t, obj)]);
+  }
+
+  function numeroDaLinha(t, id) {
+    const sh = aba(t);
+    const qtd = sh.getLastRow() - 1;
+    if (qtd < 1 || !id) return -1;
+    const ids = sh.getRange(2, 1, qtd, 1).getDisplayValues();
+    for (let i = 0; i < ids.length; i++) {
+      if (ids[i][0] === id) return i + 2;
+    }
+    return -1;
+  }
+
+  function exigirChave(t) {
+    if (!t.chave) throw new Error('A aba ' + t.nome + ' não tem registros individuais.');
+  }
+
+  return {
+    /** Garante que a aba existe com o cabeçalho certo. */
+    preparar: function (t) { aba(t); },
+
+    /** Todos os registros (cópias: alterar o retorno não mexe no cache). */
+    listar: function (t) {
+      if (!linhas[t.nome]) linhas[t.nome] = lerDaPlanilha(t);
+      return linhas[t.nome].map(function (o) { return Object.assign({}, o); });
+    },
+
+    buscar: function (t, id) {
+      return this.listar(t).filter(function (o) { return o[t.chave] === id; })[0] || null;
+    },
+
+    /** Insere ou atualiza conforme o registro já tenha id. Devolve o registro com id. */
+    salvar: function (t, obj) {
+      exigirChave(t);
+      const registro = Object.assign({}, obj);
+      if (registro[t.chave]) {
+        const n = numeroDaLinha(t, registro[t.chave]);
+        if (n === -1) throw new Error('Registro não encontrado.');
+        escreverLinha(t, n, registro);
+      } else {
+        registro[t.chave] = Utilities.getUuid();
+        const sh = aba(t);
+        const n = sh.getLastRow() + 1;
+        if (n > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 1);
+        escreverLinha(t, n, registro);
+      }
+      delete linhas[t.nome];
+      return registro;
+    },
+
+    excluir: function (t, id) {
+      exigirChave(t);
+      const n = numeroDaLinha(t, id);
+      if (n === -1) throw new Error('Registro não encontrado.');
+      aba(t).deleteRow(n);
+      delete linhas[t.nome];
+    },
+
+    /** Reescreve a aba inteira (usado nas abas de configuração, que são pequenas). */
+    substituirTudo: function (t, objs) {
+      const sh = aba(t);
+      if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, t.colunas.length).clearContent();
+      if (objs.length) {
+        const faixa = sh.getRange(2, 1, objs.length, t.colunas.length);
+        faixa.setNumberFormats(objs.map(function () { return formatos(t); }));
+        faixa.setValues(objs.map(function (o) { return paraLinha(t, o); }));
+      }
+      delete linhas[t.nome];
+    },
+
+    /** Descarta o cache de leitura (chamado ao entrar num lock, para ler o estado mais recente). */
+    esquecerCache: function () {
+      Object.keys(linhas).forEach(function (k) { delete linhas[k]; });
+    }
+  };
+})();
+
+// ---- Jogos.gs ----
+/**
+ * Jogos.gs — biblioteca: cadastro de jogos, plataformas e migração de status antigos.
+ */
+
+/** Lista de plataformas que você tem, na ordem da aba "Plataformas". */
+function listarPlataformas_() {
+  return unicos_(Repositorio.listar(TABELAS.plataformas).map(function (p) { return p.nome; }));
+}
+
+/** Jogos já com status antigos convertidos (a correção também é gravada na planilha). */
+function listarJogos_() {
+  const jogos = Repositorio.listar(TABELAS.jogos);
+  const antigos = jogos.filter(function (j) { return STATUS_MIGRADOS[j.status]; });
+  if (antigos.length) {
+    comLock_(function () {
+      antigos.forEach(function (j) {
+        j.status = STATUS_MIGRADOS[j.status];
+        Repositorio.salvar(TABELAS.jogos, j);
+      });
+    });
+  }
+  return jogos;
+}
+
+function exigirJogo_(jogoId) {
+  const jogo = Repositorio.buscar(TABELAS.jogos, jogoId);
+  if (!jogo) throw new Error('Selecione um jogo válido da biblioteca.');
+  return jogo;
+}
+
+/**
+ * Converte as plataformas escolhidas para a grafia da aba "Plataformas".
+ * Aceita também as que o jogo já tinha (caso uma tenha saído da aba depois).
+ */
+function normalizarPlataformas_(escolhidas, anteriores) {
+  const permitidas = listarPlataformas_().concat(anteriores);
+  const invalidas = [];
+  const oficiais = escolhidas.map(function (p) {
+    const oficial = permitidas.filter(function (x) { return x.toLowerCase() === p.toLowerCase(); })[0];
+    if (!oficial) invalidas.push(p);
+    return oficial;
+  });
+  if (invalidas.length) {
+    throw new Error('Plataforma não cadastrada: ' + invalidas.join(', ') + '. Adicione na aba "Plataformas" da planilha.');
+  }
+  return unicos_(oficiais);
+}
+
+function separarPlataformas_(texto) {
+  return texto ? texto.split(',').map(texto_).filter(String) : [];
+}
+
+function salvarJogo(dados) {
+  const id = texto_(dados.id);
+  const nome = texto_(dados.nome);
+  const status = texto_(dados.status);
+  if (!nome) throw new Error('Informe o nome do jogo.');
+  if (STATUS.indexOf(status) === -1) throw new Error('Status inválido.');
+  const escolhidas = (Array.isArray(dados.plataformas) ? dados.plataformas : []).map(texto_).filter(String);
+  const novaImagem = dados.imagem && dados.imagem.base64 ? dados.imagem : null;
+  let imagemAntiga = '';
+  let salvo;
+
+  comLock_(function () {
+    const existentes = Repositorio.listar(TABELAS.jogos);
+    const atual = id ? existentes.filter(function (j) { return j.id === id; })[0] : null;
+    if (id && !atual) throw new Error('Jogo não encontrado.');
+    const duplicado = existentes.some(function (j) { return j.nome.toLowerCase() === nome.toLowerCase() && j.id !== id; });
+    if (duplicado) throw new Error('Já existe um jogo com esse nome na biblioteca.');
+
+    // Valida tudo antes de enviar a imagem, para não deixar arquivo órfão no Drive
+    const plataformas = normalizarPlataformas_(escolhidas, atual ? separarPlataformas_(atual.plataformas) : []);
+
+    imagemAntiga = atual ? atual.imagem_id : '';
+    let imagemId = imagemAntiga;
+    if (novaImagem) imagemId = salvarImagemNoDrive_(novaImagem, nome);
+    else if (dados.remover_imagem) imagemId = '';
+
+    salvo = Repositorio.salvar(TABELAS.jogos, {
+      id: id,
+      nome: nome,
+      plataformas: plataformas.join(', '),
+      possui: dados.possui === 'Sim' ? 'Sim' : 'Não',
+      status: status,
+      data_adicao: atual ? atual.data_adicao : hoje_(),
+      observacoes: texto_(dados.observacoes),
+      imagem_id: imagemId
+    });
+  });
+
+  // A imagem substituída ou removida vai para a lixeira do Drive (recuperável por 30 dias)
+  if (imagemAntiga && imagemAntiga !== salvo.imagem_id) moverParaLixeira_(imagemAntiga);
+  return carregarDados();
+}
+
+function excluirJogo(id) {
+  let imagemId = '';
+  comLock_(function () {
+    const jogo = exigirJogo_(id);
+    const sessoes = Repositorio.listar(TABELAS.sessoes).filter(function (s) { return s.jogo_id === id; }).length;
+    const reviews = Repositorio.listar(TABELAS.reviews).filter(function (r) { return r.jogo_id === id; }).length;
+    if (sessoes || reviews) {
+      throw new Error('Este jogo tem ' + sessoes + ' sessão(ões) e ' + reviews +
+        ' review(s). Exclua esses registros antes de remover o jogo.');
+    }
+    imagemId = jogo.imagem_id;
+    Repositorio.excluir(TABELAS.jogos, id);
+  });
+  if (imagemId) moverParaLixeira_(imagemId);
+  return carregarDados();
+}
+
+// ---- Sessoes.gs ----
+/**
+ * Sessoes.gs — registro das sessões de jogo (página Sessões).
+ */
+
+function salvarSessao(dados) {
+  const inicio = validarHora_(texto_(dados.inicio), 'início');
+  const fim = validarHora_(texto_(dados.fim), 'fim');
+  const sessao = {
+    id: texto_(dados.id),
+    jogo_id: texto_(dados.jogo_id),
+    data: validarData_(texto_(dados.data)),
+    inicio: inicio,
+    fim: fim,
+    duracao_min: calcularDuracao_(inicio, fim),
+    comentario: limparComentario_(dados.comentario)
+  };
+  comLock_(function () {
+    exigirJogo_(sessao.jogo_id);
+    Repositorio.salvar(TABELAS.sessoes, sessao);
+  });
+  return carregarDados();
+}
+
+function excluirSessao(id) {
+  comLock_(function () { Repositorio.excluir(TABELAS.sessoes, id); });
+  return carregarDados();
+}
+
+// ---- Reviews.gs ----
+/**
+ * Reviews.gs — reviews por categoria e cálculo da nota final.
+ */
+
+/** Média ponderada: Σ(nota × peso) / Σ pesos. Fator replay: Sim = 10, Não = 0. */
+function calcularNotaFinal_(review, pesos) {
+  let soma = 0;
+  let totalPesos = 0;
+  CATEGORIAS.forEach(function (c) {
+    const peso = Number(pesos[c.chave]) || 0;
+    const valor = c.booleano ? (review[c.chave] === 'Sim' ? 10 : 0) : Number(review[c.chave]);
+    if (!isFinite(valor)) return;
+    soma += valor * peso;
+    totalPesos += peso;
+  });
+  return totalPesos ? Math.round((soma / totalPesos) * 100) / 100 : null;
+}
+
+function listarReviewsComNota_(pesos) {
+  return Repositorio.listar(TABELAS.reviews).map(function (r) {
+    r.nota_final = calcularNotaFinal_(r, pesos);
+    return r;
+  });
+}
+
+function salvarReview(dados) {
+  const review = {
+    id: texto_(dados.id),
+    jogo_id: texto_(dados.jogo_id),
+    data: validarData_(texto_(dados.data)),
+    plataforma: texto_(dados.plataforma),
+    comentario: limparComentario_(dados.comentario)
+  };
+  if (!review.plataforma) throw new Error('Informe a plataforma em que você jogou.');
+
+  CATEGORIAS.forEach(function (c) {
+    if (c.booleano) {
+      if (dados[c.chave] !== 'Sim' && dados[c.chave] !== 'Não') {
+        throw new Error('Informe se o ' + c.rotulo.toLowerCase() + ' é Sim ou Não.');
+      }
+      review[c.chave] = dados[c.chave];
+    } else {
+      review[c.chave] = validarNota_(dados[c.chave], c.rotulo);
+    }
+  });
+
+  comLock_(function () {
+    exigirJogo_(review.jogo_id);
+    Repositorio.salvar(TABELAS.reviews, review);
+  });
+  return carregarDados();
+}
+
+function excluirReview(id) {
+  comLock_(function () { Repositorio.excluir(TABELAS.reviews, id); });
+  return carregarDados();
+}
+
+// ---- Ajustes.gs ----
+/**
+ * Ajustes.gs — pesos das categorias e pasta do Drive (página Ajustes).
+ */
+
+/** Pesos atuais; categorias sem peso na planilha recebem o padrão (e ele é gravado). */
+function lerPesos_() {
+  const linhas = Repositorio.listar(TABELAS.config);
+  const pesos = {};
+  let faltando = false;
+  CATEGORIAS.forEach(function (c) {
+    const linha = linhas.filter(function (l) { return l.categoria === c.chave; })[0];
+    if (linha && linha.peso != null && isFinite(linha.peso)) {
+      pesos[c.chave] = linha.peso;
+    } else {
+      pesos[c.chave] = PESOS_PADRAO[c.chave];
+      faltando = true;
+    }
+  });
+  if (faltando) gravarPesos_(pesos);
+  return pesos;
+}
+
+function gravarPesos_(pesos) {
+  Repositorio.substituirTudo(TABELAS.config, CATEGORIAS.map(function (c) {
+    return { categoria: c.chave, peso: pesos[c.chave] };
+  }));
+}
+
+function salvarPesos(dados) {
+  const pesos = {};
+  let soma = 0;
+  CATEGORIAS.forEach(function (c) {
+    const bruto = dados[c.chave];
+    const n = Number(String(bruto).replace(',', '.'));
+    if (bruto === '' || bruto == null || !isFinite(n) || n < 0) {
+      throw new Error('Peso inválido para ' + c.rotulo + '. Use um número maior ou igual a 0.');
+    }
+    pesos[c.chave] = n;
+    soma += n;
+  });
+  if (soma <= 0) throw new Error('Pelo menos uma categoria precisa ter peso maior que 0.');
+  comLock_(function () { gravarPesos_(pesos); });
+  return carregarDados();
+}
+
+function lerAjustes_() {
+  const ajustes = { pasta_drive_id: '', pasta_nome: '' };
+  Repositorio.listar(TABELAS.ajustes).forEach(function (l) {
+    if (l.chave in ajustes) ajustes[l.chave] = l.valor;
+  });
+  return ajustes;
+}
+
+/** Aceita o ID da pasta ou o link copiado do Drive. Vazio desativa o envio de imagens. */
+function salvarAjustes(dados) {
+  const pastaId = extrairIdPasta_(texto_(dados.pasta_drive_id));
+  const pastaNome = pastaId ? obterPasta_(pastaId).getName() : '';
+  comLock_(function () {
+    Repositorio.substituirTudo(TABELAS.ajustes, [
+      { chave: 'pasta_drive_id', valor: pastaId },
+      { chave: 'pasta_nome', valor: pastaNome }
+    ]);
+  });
+  return carregarDados();
+}
+
+// ---- Imagens.gs ----
+/**
+ * Imagens.gs — capas dos jogos guardadas numa pasta do Google Drive.
+ */
+
+function salvarImagemNoDrive_(imagem, nomeJogo) {
+  const pastaId = lerAjustes_().pasta_drive_id;
+  if (!pastaId) throw new Error('Defina a pasta do Drive na página Ajustes antes de enviar imagens.');
+  const ext = MIME_IMAGEM[imagem.mimeType];
+  if (!ext) throw new Error('Formato de imagem não suportado. Use JPG, PNG, WEBP ou GIF.');
+
+  const bytes = Utilities.base64Decode(imagem.base64);
+  if (bytes.length > LIMITES.imagemMaxBytes) throw new Error('A imagem passa de 5 MB.');
+
+  const nomeArquivo = nomeJogo.replace(/[\\/:*?"<>|]/g, '').slice(0, 80) + ' - ' + hoje_() + '.' + ext;
+  const arquivo = obterPasta_(pastaId).createFile(Utilities.newBlob(bytes, imagem.mimeType, nomeArquivo));
+  try {
+    // Necessário para a capa aparecer dentro do app (o link não fica listado em lugar nenhum)
+    arquivo.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  } catch (e) {
+    console.warn('Não foi possível compartilhar a imagem por link: ' + e);
+  }
+  return arquivo.getId();
+}
+
+/**
+ * Rode esta função UMA VEZ pelo editor do Apps Script (selecione "autorizarDrive" e clique em Executar)
+ * para o Google pedir a permissão de acesso ao Drive. Sem isso, salvar a pasta e enviar capas falha.
+ */
+function autorizarDrive() {
+  const raiz = DriveApp.getRootFolder().getName();
+  console.log('Acesso ao Drive autorizado. Pasta raiz encontrada: "' + raiz + '".');
+}
+
+function obterPasta_(pastaId) {
+  if (!/^[\w-]{10,}$/.test(pastaId)) {
+    throw new Error('"' + pastaId + '" não parece um ID de pasta do Drive. Cole o link da pasta (drive.google.com/drive/folders/...) ou só o código depois de "folders/".');
+  }
+  try {
+    return DriveApp.getFolderById(pastaId);
+  } catch (e) {
+    const motivo = String((e && e.message) || e);
+    console.error('DriveApp.getFolderById("' + pastaId + '") falhou: ' + motivo);
+    if (/permiss|autoriza|authoriz|scope|escopo|access denied|acesso negado/i.test(motivo)) {
+      throw new Error('O app ainda não tem permissão para usar o Google Drive. No editor do Apps Script, ' +
+        'execute a função "autorizarDrive", aceite o acesso e publique uma nova versão.');
+    }
+    const dono = emailDono_();
+    throw new Error('Não encontrei a pasta com ID "' + pastaId + '"' + (dono ? ' no Drive da conta ' + dono : '') +
+      '. Confira se a pasta é dessa conta (ou foi compartilhada com ela) e se o link está completo.');
+  }
+}
+
+/** E-mail da conta que executa o app (a dona do script). Vazio se não for possível descobrir. */
+function emailDono_() {
+  try {
+    return Session.getEffectiveUser().getEmail() || '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function moverParaLixeira_(arquivoId) {
+  try {
+    DriveApp.getFileById(arquivoId).setTrashed(true);
+  } catch (e) {
+    console.warn('Não foi possível mover a imagem ' + arquivoId + ' para a lixeira: ' + e);
+  }
+}
+
+function extrairIdPasta_(valor) {
+  const m = valor.match(/folders\/([\w-]+)/) || valor.match(/[?&]id=([\w-]+)/);
+  return m ? m[1] : valor;
+}
+
+// ---- Api.gs ----
+/**
+ * Api.gs — ponto de entrada: página web, menu da planilha e carga de dados.
+ *
+ * Funções chamadas pelo navegador (google.script.run), todas devolvem carregarDados():
+ *   salvarJogo, excluirJogo            (Jogos.gs)
+ *   salvarSessao, excluirSessao        (Sessoes.gs)
+ *   salvarReview, excluirReview        (Reviews.gs)
+ *   salvarPesos, salvarAjustes         (Ajustes.gs)
+ * Funções terminadas em "_" são internas e não podem ser chamadas pelo navegador.
+ */
+
+function doGet() {
+  return HtmlService.createTemplateFromFile('Index')
+    .evaluate()
+    .setTitle('Diário de jogos')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+/** Usado no Index.html para montar a página a partir de vários arquivos. */
+function include(nomeArquivo) {
+  return HtmlService.createHtmlOutputFromFile(nomeArquivo).getContent();
+}
+
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('Diário de jogos')
+    .addItem('Configurar planilha', 'configurarPlanilha')
+    .addToUi();
+}
+
+/** Cria as abas, cabeçalhos e pesos padrão. Pode rodar quantas vezes quiser. */
+function configurarPlanilha() {
+  Object.keys(TABELAS).forEach(function (k) { Repositorio.preparar(TABELAS[k]); });
+  lerPesos_();
+}
+
+/** Tudo o que o app precisa, de uma vez. */
+function carregarDados() {
+  const pesos = lerPesos_();
+  return {
+    jogos: listarJogos_(),
+    sessoes: Repositorio.listar(TABELAS.sessoes),
+    reviews: listarReviewsComNota_(pesos),
+    pesos: pesos,
+    ajustes: lerAjustes_(),
+    plataformas: listarPlataformas_(),
+    constantes: { status: STATUS, categorias: CATEGORIAS }
+  };
+}
+
+/* Dados de exemplo para o preview, gravados pelo próprio backend. */
+(function () {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  ss.insertSheet('Plataformas').dados = [['nome'], ['PC'], ['PS5'], ['Nintendo Switch']];
+  salvarAjustes({ pasta_drive_id: 'pasta-exemplo' });
+  const img = { base64: btoa('x'), mimeType: 'image/jpeg' };
+  const jogos = [
+    ['Elden Ring', ['PS5', 'PC'], 'Sim', 'Jogando', 'Build de destreza, faltam 3 chefes', true],
+    ['Hades', ['PC', 'Nintendo Switch'], 'Sim', 'Platinado', '', true],
+    ['Hollow Knight', ['PC'], 'Sim', 'Zerado', 'Falta o Panteão', true],
+    ['Celeste', ['Nintendo Switch'], 'Sim', 'Zerado', '', true],
+    ['Balatro', ['PC', 'Nintendo Switch'], 'Sim', 'Jogando', 'Só mais uma partida...', true],
+    ['Stardew Valley', ['Nintendo Switch', 'PC'], 'Sim', 'Abandonado', 'Parei no inverno do ano 2', true],
+    ["Baldur's Gate 3", ['PC'], 'Sim', 'Na fila', '', true],
+    ['Final Fantasy VII Rebirth', ['PS5'], 'Não', 'Na fila', 'Esperar promoção', false],
+    ['Outer Wilds', ['PC'], 'Sim', 'Zerado', '', true]
+  ];
+  const ids = {};
+  jogos.forEach(([nome, plataformas, possui, status, observacoes, capa]) => {
+    const d = salvarJogo({ nome, plataformas, possui, status, observacoes, imagem: capa ? img : null });
+    ids[nome] = d.jogos.find(j => j.nome === nome).id;
+  });
+
+  // Sessões ao longo do ano (determinístico): cada jogo tem uma "temporada"
+  let semente = 11;
+  const rnd = () => { semente = (semente * 16807) % 2147483647; return semente / 2147483647; };
+  const pad = x => String(x).padStart(2, '0');
+  const ano = new Date().getFullYear();
+  const temporadas = [
+    ['Stardew Valley', 0, 2], ['Celeste', 2, 3], ['Hades', 3, 6], ['Hollow Knight', 6, 8],
+    ['Outer Wilds', 8, 9], ['Balatro', 9, 12], ['Elden Ring', 10, 12]
+  ];
+  const hoje = new Date();
+  for (let dia = new Date(ano, 0, 1); dia <= hoje; dia.setDate(dia.getDate() + 1)) {
+    const fds = dia.getDay() === 0 || dia.getDay() === 6;
+    if (rnd() > (fds ? 0.45 : 0.18)) continue;
+    const candidatos = temporadas.filter(([, ini, fim]) => dia.getMonth() >= ini && dia.getMonth() < fim);
+    if (!candidatos.length) continue;
+    const [nome] = candidatos[Math.floor(rnd() * candidatos.length)];
+    const inicioMin = (fds ? 14 : 19) * 60 + Math.floor(rnd() * 8) * 15;
+    const duracao = 40 + Math.floor(rnd() * (fds ? 16 : 9)) * 15;
+    const fimMin = (inicioMin + duracao) % 1440;
+    const h = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+    const comentario = nome === 'Elden Ring' && dia.getDate() === 14
+      ? 'Derrotei o <strong>Morgott</strong>! Próximo passo:<ul><li>Montanha dos Gigantes</li></ul>' : '';
+    salvarSessao({ jogo_id: ids[nome], data: `${ano}-${pad(dia.getMonth() + 1)}-${pad(dia.getDate())}`, inicio: h(inicioMin), fim: h(fimMin), comentario });
+  }
+
+  const review = (nome, plataforma, data, notas, replay, comentario) => salvarReview({
+    jogo_id: ids[nome], data: `${ano}-${data}`, plataforma, comentario, fator_replay: replay,
+    jogabilidade: notas[0], historia: notas[1], direcao_arte: notas[2], trilha_sonora: notas[3], acessibilidade: notas[4]
+  });
+  review('Outer Wilds', 'PC', '09-28', [9.5, 10, 9.5, 10, 8], 'Não', 'Um dos melhores jogos que já joguei. A <strong>curiosidade</strong> é a única mecânica de progressão.');
+  review('Hades', 'PC', '05-20', [10, 8.5, 9.5, 10, 8], 'Sim', '');
+  review('Hades', 'Nintendo Switch', '06-25', [9.5, 8.5, 9.5, 10, 8.5], 'Sim', 'Platinei no Switch. Combina demais com o portátil.');
+  review('Celeste', 'Nintendo Switch', '03-30', [9.5, 8, 9, 10, 10], 'Sim', 'O modo assistido é exemplo de acessibilidade.');
+  review('Hollow Knight', 'PC', '08-30', [9.5, 8, 10, 9.5, 6.5], 'Sim', '');
+})();
+
+</script>
+</head>
+<body>
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+  <div class="barra-carregando" aria-hidden="true"></div>
+
+  <div class="folha">
+    <header class="topo">
+      <h1 class="titulo">Diário de jogos</h1>
+      <nav id="abas" aria-label="Páginas">
+        <button type="button" data-pagina="resumo">Resumo</button>
+        <button type="button" data-pagina="biblioteca">Biblioteca</button>
+        <button type="button" data-pagina="sessoes">Sessões</button>
+        <button type="button" data-pagina="reviews">Reviews</button>
+        <button type="button" data-pagina="ajustes">Ajustes</button>
+      </nav>
+    </header>
+
+    <main id="conteudo">
+      <!-- ===================== RESUMO ===================== -->
+      <section id="pagina-resumo" class="pagina" aria-labelledby="titulo-resumo">
+        <h2 id="titulo-resumo" class="so-leitor">Resumo</h2>
+        <div class="abertura">
+          <p class="frase" id="resumo-frase"></p>
+          <p class="filtro-periodo">
+            <span id="resumo-modo-ano">
+              Mostrando <select id="resumo-ano" class="select-inline" aria-label="Ano"></select>
+              ou <button type="button" class="botao-inline" id="resumo-para-intervalo">entre duas datas</button>
+            </span>
+            <span id="resumo-modo-intervalo" hidden>
+              Mostrando de <input type="text" id="resumo-de" data-seletor="data" class="campo-inline" aria-label="Data inicial">
+              até <input type="text" id="resumo-ate" data-seletor="data" class="campo-inline" aria-label="Data final">
+              ou <button type="button" class="botao-inline" id="resumo-para-ano">um ano inteiro</button>
+            </span>
+          </p>
+        </div>
+
+        <section class="bloco com-margem" id="bloco-calendario" aria-labelledby="titulo-calendario">
+          <p class="margem nota-mao" id="nota-dias"></p>
+          <h3 id="titulo-calendario">Dias em que joguei</h3>
+          <div class="calendario" id="resumo-calendario"></div>
+          <p class="legenda-cal" aria-hidden="true">
+            menos <span class="dia"></span><span class="dia n1"></span><span class="dia n2"></span><span class="dia n3"></span> mais tempo
+          </p>
+        </section>
+
+        <div class="grade-resumo">
+          <section class="bloco com-margem" aria-labelledby="titulo-sessoes-mes">
+            <p class="margem nota-mao" id="nota-mes"></p>
+            <h3 id="titulo-sessoes-mes">Sessões por mês</h3>
+            <div id="graf-sessoes"></div>
+          </section>
+          <section class="bloco" aria-labelledby="titulo-ranking">
+            <h3 id="titulo-ranking">Onde o tempo foi</h3>
+            <ol class="pontilhado" id="resumo-ranking"></ol>
+          </section>
+          <section class="bloco" aria-labelledby="titulo-horas-mes">
+            <h3 id="titulo-horas-mes">Horas por mês</h3>
+            <div id="graf-horas"></div>
+          </section>
+          <section class="bloco" aria-labelledby="titulo-numeros">
+            <h3 id="titulo-numeros">Outros números</h3>
+            <dl class="pontilhado" id="resumo-numeros"></dl>
+          </section>
+        </div>
+
+        <details class="tabela-dados">
+          <summary>Ver os números mês a mês</summary>
+          <div id="resumo-tabela"></div>
+        </details>
+
+        <section class="bloco" aria-labelledby="titulo-bib-hoje">
+          <h3 id="titulo-bib-hoje">Biblioteca hoje</h3>
+          <p class="frase-menor" id="resumo-biblioteca"></p>
+        </section>
+      </section>
+
+      <!-- ===================== BIBLIOTECA ===================== -->
+      <section id="pagina-biblioteca" class="pagina" aria-labelledby="titulo-biblioteca" hidden>
+        <h2 id="titulo-biblioteca" class="so-leitor">Biblioteca</h2>
+        <div class="barra-acoes">
+          <input type="search" id="bib-busca" class="campo-linha busca" placeholder="Procurar um jogo" aria-label="Procurar um jogo">
+          <select id="bib-filtro-status" aria-label="Filtrar por status"></select>
+          <select id="bib-filtro-plataforma" aria-label="Filtrar por plataforma"></select>
+          <select id="bib-filtro-possui" aria-label="Filtrar por posse">
+            <option value="">Tenho ou não</option>
+            <option value="Sim">Só os que tenho</option>
+            <option value="Não">Só os que não tenho</option>
+          </select>
+          <button type="button" class="botao" id="bib-novo">Anotar jogo novo</button>
+        </div>
+        <p class="contagem" id="bib-contagem"></p>
+
+        <form id="form-jogo" class="ficha" autocomplete="off" hidden>
+          <h3 data-titulo>Jogo novo</h3>
+          <input type="hidden" name="id">
+          <div class="ficha-jogo">
+            <div class="ficha-capa">
+              <div class="capa grande" id="jogo-capa-preview"></div>
+              <label class="botao-texto arquivo">Escolher capa
+                <input type="file" id="jogo-imagem" accept="image/jpeg,image/png,image/webp" hidden>
+              </label>
+              <button type="button" class="botao-texto perigo" id="jogo-remover-imagem" hidden>Tirar capa</button>
+            </div>
+            <div class="ficha-campos">
+              <label class="campo"><span class="rotulo">Nome</span>
+                <input name="nome" class="campo-linha" required maxlength="150"></label>
+              <fieldset class="campo">
+                <legend class="rotulo">Plataformas</legend>
+                <div id="jogo-plataformas" class="marcacoes"></div>
+                <p class="dica">Para incluir uma plataforma nova, adicione o nome na aba "Plataformas" da planilha.</p>
+              </fieldset>
+              <div class="linha-campos">
+                <label class="campo"><span class="rotulo">Status</span><select name="status" id="jogo-status" required></select></label>
+                <label class="campo"><span class="rotulo">Tenho o jogo?</span>
+                  <select name="possui"><option value="Sim">Sim</option><option value="Não">Não</option></select></label>
+              </div>
+              <label class="campo"><span class="rotulo">Observações</span>
+                <textarea name="observacoes" class="campo-linha" rows="2" maxlength="300"
+                  placeholder="Onde parei, se vale esperar promoção..."></textarea></label>
+            </div>
+          </div>
+          <p class="dica">A capa é reduzida para até 800 px e salva na pasta do Drive escolhida em Ajustes.</p>
+          <div class="ficha-acoes">
+            <button type="button" class="botao-texto" data-cancelar>Cancelar</button>
+            <button type="submit" class="botao">Salvar jogo</button>
+          </div>
+        </form>
+
+        <div id="bib-grupos"></div>
+      </section>
+
+      <!-- ===================== SESSÕES ===================== -->
+      <section id="pagina-sessoes" class="pagina" aria-labelledby="titulo-sessoes" hidden>
+        <h2 id="titulo-sessoes" class="so-leitor">Sessões</h2>
+        <div class="barra-acoes">
+          <select id="ses-filtro-jogo" aria-label="Filtrar por jogo"></select>
+          <select id="ses-filtro-ano" aria-label="Filtrar por ano"></select>
+          <button type="button" class="botao" id="ses-nova">Anotar sessão</button>
+        </div>
+        <div class="resumo-sessoes">
+          <p class="frase-menor" id="ses-frase"></p>
+          <ol class="pontilhado curto" id="ses-ranking" aria-label="Jogos com mais tempo"></ol>
+        </div>
+
+        <form id="form-sessao" class="ficha" autocomplete="off" hidden>
+          <h3 data-titulo>Sessão nova</h3>
+          <input type="hidden" name="id">
+          <div class="linha-campos">
+            <label class="campo largo"><span class="rotulo">Jogo</span><select name="jogo_id" id="sessao-jogo" required></select></label>
+            <label class="campo"><span class="rotulo">Data</span><input type="text" name="data" data-seletor="data" class="campo-linha" required></label>
+            <label class="campo"><span class="rotulo">Início</span><input type="text" name="inicio" data-seletor="hora" class="campo-linha" required></label>
+            <label class="campo"><span class="rotulo">Fim</span><input type="text" name="fim" data-seletor="hora" class="campo-linha" required></label>
+          </div>
+          <p class="dica" id="sessao-duracao" aria-live="polite"></p>
+          <div id="editor-sessao"></div>
+          <div class="ficha-acoes">
+            <button type="button" class="botao-texto" data-cancelar>Cancelar</button>
+            <button type="submit" class="botao">Salvar sessão</button>
+          </div>
+        </form>
+
+        <div id="ses-lista"></div>
+      </section>
+
+      <!-- ===================== REVIEWS ===================== -->
+      <section id="pagina-reviews" class="pagina" aria-labelledby="titulo-reviews" hidden>
+        <h2 id="titulo-reviews" class="so-leitor">Reviews</h2>
+        <div class="barra-acoes">
+          <select id="rev-filtro-jogo" aria-label="Filtrar por jogo"></select>
+          <select id="rev-ordem" aria-label="Ordenar">
+            <option value="data">Mais recentes primeiro</option>
+            <option value="nota">Maior nota primeiro</option>
+          </select>
+          <button type="button" class="botao" id="rev-nova">Escrever review</button>
+        </div>
+
+        <form id="form-review" class="ficha" autocomplete="off" hidden>
+          <h3 data-titulo>Review nova</h3>
+          <input type="hidden" name="id">
+          <div class="linha-campos">
+            <label class="campo largo"><span class="rotulo">Jogo</span><select name="jogo_id" id="review-jogo" required></select></label>
+            <label class="campo"><span class="rotulo">Plataforma</span><select name="plataforma" id="review-plataforma" required></select></label>
+            <label class="campo"><span class="rotulo">Data</span><input type="text" name="data" data-seletor="data" class="campo-linha" required></label>
+          </div>
+          <div id="review-notas" class="notas"></div>
+          <div id="editor-review"></div>
+          <p class="previa">Nota final <strong id="review-previa">–</strong></p>
+          <div class="ficha-acoes">
+            <button type="button" class="botao-texto" data-cancelar>Cancelar</button>
+            <button type="submit" class="botao">Salvar review</button>
+          </div>
+        </form>
+
+        <div id="rev-lista"></div>
+      </section>
+
+      <!-- ===================== AJUSTES ===================== -->
+      <section id="pagina-ajustes" class="pagina" aria-labelledby="titulo-ajustes" hidden>
+        <h2 id="titulo-ajustes" class="so-leitor">Ajustes</h2>
+        <form id="form-pesos" class="ficha">
+          <h3>Pesos das categorias</h3>
+          <p class="dica">
+            A nota final é uma média ponderada: Σ(nota × peso) ÷ Σ pesos. O fator replay vale 10 quando é "Sim" e 0 quando é "Não".
+            Os pesos não precisam somar 100: a última coluna mostra quanto cada um vale de fato.
+          </p>
+          <table class="tabela-pesos">
+            <thead><tr><th>Categoria</th><th class="centro">Peso</th><th class="num">Vale na nota</th></tr></thead>
+            <tbody id="pesos-linhas"></tbody>
+            <tfoot><tr><td>Soma dos pesos</td><td class="centro" id="pesos-soma">–</td><td></td></tr></tfoot>
+          </table>
+          <div class="ficha-acoes"><button type="submit" class="botao">Salvar pesos</button></div>
+        </form>
+
+        <form id="form-ajustes" class="ficha" autocomplete="off">
+          <h3>Pasta das capas no Google Drive</h3>
+          <p class="dica">Cole o ID da pasta ou o link dela (https://drive.google.com/drive/folders/...). Deixe vazio para desativar o envio de capas.</p>
+          <label class="campo"><span class="rotulo">ID ou link da pasta</span>
+            <input name="pasta_drive_id" class="campo-linha" placeholder="1AbC..."></label>
+          <p class="dica" id="ajustes-pasta-status"></p>
+          <div class="ficha-acoes"><button type="submit" class="botao">Salvar pasta</button></div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <div id="aviso" class="aviso" role="status" aria-live="polite"></div>
+
+  <script>
+'use strict';
+/* =====================================================================
+   js_util — funções pequenas e sem estado: DOM, formatação, datas e
+   o filtro de HTML dos comentários.
+   ===================================================================== */
+
+const $ = (sel, raiz = document) => raiz.querySelector(sel);
+const $$ = (sel, raiz = document) => Array.from(raiz.querySelectorAll(sel));
+
+const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+const MESES_LONGOS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho',
+  'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const DIAS_SEMANA_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const FORMATO_HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function esc(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function capitalizar(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
+function plural(n, singular, pluralForma) { return `${n} ${n === 1 ? singular : (pluralForma || singular + 's')}`; }
+function vazio(msg) { return `<p class="vazio">${msg}</p>`; }
+
+// ---------- Datas e horas ----------
+function isoDeData(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function hojeISO() { return isoDeData(new Date()); }
+function dataDeIso(iso) { const [a, m, d] = iso.split('-').map(Number); return new Date(a, m - 1, d); }
+function isoValido(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+  if (!m) return false;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return d.getFullYear() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3]);
+}
+function formatarData(iso) {
+  if (!iso) return '';
+  const [a, m, d] = iso.split('-');
+  return `${d}/${m}/${a}`;
+}
+function formatarDataLonga(iso) {
+  const d = dataDeIso(iso);
+  return `${d.getDate()} de ${MESES_LONGOS[d.getMonth()]} de ${d.getFullYear()}`;
+}
+function minutosDeHora(hhmm) { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; }
+function horaValida(h) { return FORMATO_HORA.test(h || ''); }
+
+/** Mesma regra do backend: fim antes do início = passou da meia-noite. */
+function calcularDuracao(inicio, fim) {
+  if (!horaValida(inicio) || !horaValida(fim) || inicio === fim) return null;
+  let d = minutosDeHora(fim) - minutosDeHora(inicio);
+  if (d < 0) d += 1440;
+  return d;
+}
+function passaDaMeiaNoite(inicio, fim) {
+  return horaValida(inicio) && horaValida(fim) && minutosDeHora(fim) < minutosDeHora(inicio);
+}
+
+/** 125 -> "2h 05"; 45 -> "45min"; 120 -> "2h". */
+function formatarDuracao(min) {
+  min = Math.round(min || 0);
+  const h = Math.floor(min / 60), m = min % 60;
+  if (!h) return `${m}min`;
+  return m ? `${h}h ${String(m).padStart(2, '0')}` : `${h}h`;
+}
+function formatarHorasInteiras(min) { return `${Math.round((min || 0) / 60)}`; }
+function formatarNota(n) {
+  return n == null || n === '' || isNaN(n) ? '–' : Number(n).toFixed(1).replace('.', ',');
+}
+
+// ---------- Texto formatado (comentários) ----------
+// Só estas tags sobrevivem; o resto vira texto ou é descartado.
+const TAGS_PERMITIDAS = {
+  B: 'strong', STRONG: 'strong', I: 'em', EM: 'em', U: 'u',
+  UL: 'ul', OL: 'ol', LI: 'li', P: 'p', DIV: 'p', BR: 'br', A: 'a'
+};
+const TAGS_DESCARTADAS = ['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'TEMPLATE', 'NOSCRIPT', 'svg', 'math'];
+
+function urlSegura(url) {
+  const u = String(url || '').trim();
+  return /^(https?:\/\/|mailto:)/i.test(u) ? u : '';
+}
+
+/** Mantém só negrito, itálico, sublinhado, listas, parágrafos e links http/https/mailto. */
+function sanitizarHtml(html) {
+  const doc = new DOMParser().parseFromString(`<body>${html || ''}</body>`, 'text/html');
+  const saida = document.createElement('div');
+  const copiar = (origem, destino) => {
+    origem.childNodes.forEach(no => {
+      if (no.nodeType === Node.TEXT_NODE) { destino.appendChild(document.createTextNode(no.textContent)); return; }
+      if (no.nodeType !== Node.ELEMENT_NODE || TAGS_DESCARTADAS.includes(no.tagName)) return;
+      const tag = TAGS_PERMITIDAS[no.tagName];
+      if (!tag) { copiar(no, destino); return; } // span, font...: mantém só o conteúdo
+      if (tag === 'a') {
+        const href = urlSegura(no.getAttribute('href'));
+        if (!href) { copiar(no, destino); return; }
+        const a = document.createElement('a');
+        a.setAttribute('href', href);
+        a.setAttribute('target', '_blank');
+        a.setAttribute('rel', 'noopener noreferrer');
+        copiar(no, a);
+        destino.appendChild(a);
+        return;
+      }
+      const el = document.createElement(tag);
+      if (tag !== 'br') copiar(no, el);
+      destino.appendChild(el);
+    });
+  };
+  copiar(doc.body, saida);
+  saida.querySelectorAll('p').forEach(p => { if (!p.textContent.trim() && !p.querySelector('br')) p.remove(); });
+  return saida.textContent.trim() ? saida.innerHTML : '';
+}
+
+function ehHtml(texto) { return /<\/?(p|br|strong|b|em|i|u|ul|ol|li|a)\b/i.test(texto || ''); }
+
+/** Comentários antigos em texto puro continuam funcionando (escapados, com quebras de linha). */
+function comentarioParaHtml(texto) {
+  if (!texto) return '';
+  return ehHtml(texto) ? sanitizarHtml(texto) : esc(texto).replace(/\n/g, '<br>');
+}
+function blocoComentario(texto, classe = '') {
+  return texto ? `<div class="comentario texto-rico ${classe}">${comentarioParaHtml(texto)}</div>` : '';
+}
+</script>
+
+  <script>
+/* =====================================================================
+   js_estado — estado do app, comunicação com o servidor, consultas
+   derivadas (horas por jogo, notas...) e a navegação entre páginas.
+   ===================================================================== */
+
+const estado = {
+  jogos: [], sessoes: [], reviews: [], pesos: {}, plataformas: [], ajustes: {},
+  constantes: { status: [], categorias: [] },
+  jogoPorId: {}
+};
+
+/** Cada página se registra aqui com { iniciar(), renderizar() }. */
+const Paginas = {};
+
+// ---------- Servidor ----------
+function chamarServidor(nomeFuncao, ...args) {
+  return new Promise((resolve, reject) => {
+    google.script.run
+      .withSuccessHandler(resolve)
+      .withFailureHandler(reject)[nomeFuncao](...args);
+  });
+}
+
+/** Chama o servidor, atualiza a tela com a resposta e avisa o resultado. Devolve true se deu certo. */
+async function executar(nomeFuncao, args, mensagem) {
+  carregando(true);
+  try {
+    aplicarDados(await chamarServidor(nomeFuncao, ...args));
+    if (mensagem) avisar(mensagem);
+    return true;
+  } catch (erro) {
+    // O Apps Script prefixa as mensagens com "Error:" / "Exception:"; o usuário não precisa ver isso
+    avisar(String(erro && erro.message ? erro.message : erro).replace(/^(Error|Exception|Erro|Exceção):\s*/i, ''), true);
+    return false;
+  } finally {
+    carregando(false);
+  }
+}
+
+function aplicarDados(dados) {
+  if (!dados) return;
+  Object.assign(estado, dados);
+  estado.jogoPorId = Object.fromEntries(estado.jogos.map(j => [j.id, j]));
+  Object.values(Paginas).forEach(p => p.renderizar && p.renderizar());
+}
+
+// ---------- Consultas sobre o estado ----------
+const Consultas = {
+  nomeJogo(id) { const j = estado.jogoPorId[id]; return j ? j.nome : '(jogo removido)'; },
+  plataformasDe(jogo) { return jogo && jogo.plataformas ? jogo.plataformas.split(',').map(p => p.trim()).filter(Boolean) : []; },
+  /** Plataformas da aba + as usadas em registros antigos (para filtros não perderem dados). */
+  plataformasConhecidas() {
+    const set = new Set(estado.plataformas);
+    estado.jogos.forEach(j => this.plataformasDe(j).forEach(p => set.add(p)));
+    estado.reviews.forEach(r => r.plataforma && set.add(r.plataforma));
+    return [...set];
+  },
+  jogosOrdenados() { return [...estado.jogos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')); },
+  minutosPorJogo(sessoes = estado.sessoes) {
+    const m = {};
+    sessoes.forEach(s => { m[s.jogo_id] = (m[s.jogo_id] || 0) + (Number(s.duracao_min) || 0); });
+    return m;
+  },
+  /** { jogoId: { media, qtd } } a partir das reviews. */
+  notasPorJogo() {
+    const acc = {};
+    estado.reviews.forEach(r => {
+      if (r.nota_final == null) return;
+      (acc[r.jogo_id] = acc[r.jogo_id] || []).push(r.nota_final);
+    });
+    return Object.fromEntries(Object.entries(acc).map(([id, ns]) => [id, { media: ns.reduce((a, b) => a + b, 0) / ns.length, qtd: ns.length }]));
+  },
+  /** Mesma fórmula do backend (usada na prévia do formulário de review). */
+  notaFinal(review) {
+    let soma = 0, total = 0;
+    for (const cat of estado.constantes.categorias) {
+      const peso = Number(estado.pesos[cat.chave]) || 0;
+      const bruto = review[cat.chave];
+      if (bruto === '' || bruto == null) return null;
+      const valor = cat.booleano ? (bruto === 'Sim' ? 10 : 0) : Number(bruto);
+      if (isNaN(valor)) return null;
+      soma += valor * peso;
+      total += peso;
+    }
+    return total ? soma / total : null;
+  },
+  anosComSessoes() {
+    const anos = new Set([String(new Date().getFullYear())]);
+    estado.sessoes.forEach(s => s.data && anos.add(s.data.slice(0, 4)));
+    return [...anos].sort().reverse();
+  },
+  ultimaSessaoDe(jogoId) {
+    return estado.sessoes.filter(s => s.jogo_id === jogoId).sort((a, b) => (b.data + b.inicio).localeCompare(a.data + a.inicio))[0] || null;
+  }
+};
+
+// ---------- Avisos, carregamento e navegação ----------
+function carregando(ativo) {
+  document.body.classList.toggle('ocupado', ativo);
+  document.body.setAttribute('aria-busy', ativo ? 'true' : 'false');
+}
+
+let timerAviso;
+function avisar(msg, erro = false) {
+  const el = $('#aviso');
+  el.textContent = msg;
+  el.classList.toggle('erro', erro);
+  el.classList.add('visivel');
+  clearTimeout(timerAviso);
+  timerAviso = setTimeout(() => el.classList.remove('visivel'), erro ? 6000 : 2600);
+}
+
+function irPara(pagina) {
+  $$('#abas [data-pagina]').forEach(b => {
+    const atual = b.dataset.pagina === pagina;
+    b.classList.toggle('atual', atual);
+    if (atual) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  $$('.pagina').forEach(s => { s.hidden = s.id !== 'pagina-' + pagina; });
+  window.scrollTo(0, 0);
+}
+
+// ---------- Formulários ----------
+function campo(form, nome) { return form.elements.namedItem(nome); }
+function lerFormulario(form) {
+  const dados = Object.fromEntries(new FormData(form));
+  // Campos de data mostram dd/mm/aaaa, mas o valor de verdade (getter) é AAAA-MM-DD
+  $$('[data-seletor="data"][name]', form).forEach(el => { dados[el.name] = el.value; });
+  return dados;
+}
+function definirCampos(form, obj) {
+  Object.keys(obj).forEach(k => {
+    const el = campo(form, k);
+    if (el) el.value = obj[k] == null ? '' : obj[k];
+  });
+}
+function abrirFicha(form) {
+  form.hidden = false;
+  form.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+}
+function fecharFicha(form) {
+  if (typeof fecharSeletor === 'function') fecharSeletor();
+  form.reset();
+  campo(form, 'id').value = '';
+  form.hidden = true;
+}
+function preencherSelect(select, opcoes, rotuloVazio) {
+  const atual = select.value;
+  const lista = opcoes.map(o => (typeof o === 'object' ? o : { valor: o, rotulo: o }));
+  select.innerHTML =
+    (rotuloVazio != null ? `<option value="">${esc(rotuloVazio)}</option>` : '') +
+    lista.map(o => `<option value="${esc(o.valor)}">${esc(o.rotulo)}</option>`).join('');
+  if (lista.some(o => String(o.valor) === atual)) select.value = atual;
+}
+function opcoesDeJogos() { return Consultas.jogosOrdenados().map(j => ({ valor: j.id, rotulo: j.nome })); }
+</script>
+
+  <script>
+/* =====================================================================
+   js_componentes — peças reutilizáveis:
+   capas · dica flutuante · seletores de data/hora · estrelas · editor de texto
+   ===================================================================== */
+
+// ---------- Capas (imagens no Drive) ----------
+function urlImagem(id, largura) {
+  return `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w${largura}`;
+}
+function urlImagemReserva(id, largura) {
+  return `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${largura}`;
+}
+function capaHtml(jogo, classe = '') {
+  if (jogo && jogo.imagem_id) {
+    return `<span class="capa ${classe}"><img src="${esc(urlImagem(jogo.imagem_id, 160))}" alt="" loading="lazy"
+      referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${esc(urlImagemReserva(jogo.imagem_id, 160))}'"></span>`;
+  }
+  return `<span class="capa sem-imagem ${classe}" aria-hidden="true">${esc(jogo ? jogo.nome.charAt(0).toUpperCase() : '?')}</span>`;
+}
+
+/** Reduz a imagem no navegador (máx. `max` px no maior lado) e converte para JPEG. */
+function redimensionarImagem(arquivo, max) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(arquivo);
+    const img = new Image();
+    img.onload = () => {
+      const escala = Math.min(1, max / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * escala);
+      canvas.height = Math.round(img.height * escala);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff'; // fundo branco para PNGs transparentes
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Imagem inválida')); };
+    img.src = url;
+  });
+}
+
+// ---------- Dica flutuante (hover dos gráficos e do calendário) ----------
+const Dica = {
+  el: null,
+  iniciar() {
+    this.el = document.createElement('div');
+    this.el.className = 'dica-flutuante';
+    this.el.hidden = true;
+    document.body.appendChild(this.el);
+    document.addEventListener('mouseover', e => {
+      const alvo = e.target.closest('[data-dica]');
+      if (!alvo) { this.el.hidden = true; return; }
+      this.el.textContent = alvo.dataset.dica;
+      this.el.hidden = false;
+      const r = alvo.getBoundingClientRect();
+      const largura = this.el.offsetWidth;
+      const esquerda = Math.max(8, Math.min(r.left + r.width / 2 - largura / 2, document.documentElement.clientWidth - largura - 8));
+      this.el.style.left = `${esquerda + window.scrollX}px`;
+      this.el.style.top = `${r.top + window.scrollY - this.el.offsetHeight - 8}px`;
+    });
+  }
+};
+
+// ---------- Seletores de data e hora ----------
+// Substituem os nativos do navegador, que não aceitam o visual do app.
+// Campo de data: mostra dd/mm/aaaa, mas .value lê e grava AAAA-MM-DD (o resto do código não precisa saber).
+const VALOR_NATIVO = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+const seletor = { pop: null, input: null, tipo: null, ano: 0, mes: 0 };
+
+function isoDeExibicao(texto) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(texto || '');
+  const iso = m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+  return isoValido(iso) ? iso : '';
+}
+/** "930" -> "09:30", "21" -> "21:00", "9:5" -> "09:05". */
+function normalizarHora(texto) {
+  const t = (texto || '').trim();
+  if (!t) return '';
+  let h, m;
+  if (t.includes(':')) [h, m] = t.split(':');
+  else {
+    const d = t.replace(/\D/g, '');
+    if (d.length <= 2) { h = d; m = '0'; } else { h = d.slice(0, d.length - 2); m = d.slice(-2); }
+  }
+  const r = `${String(Number(h)).padStart(2, '0')}:${String(Number(m || 0)).padStart(2, '0')}`;
+  return horaValida(r) ? r : t;
+}
+
+function prepararSeletores() {
+  seletor.pop = document.createElement('div');
+  seletor.pop.className = 'seletor-pop';
+  seletor.pop.hidden = true;
+  seletor.pop.setAttribute('role', 'dialog');
+  document.body.appendChild(seletor.pop);
+  seletor.pop.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
+  seletor.pop.addEventListener('click', cliqueNoSeletor);
+
+  $$('[data-seletor]').forEach(input => {
+    const tipo = input.dataset.seletor;
+    input.autocomplete = 'off';
+    input.inputMode = 'numeric';
+    input.maxLength = tipo === 'data' ? 10 : 5;
+    input.placeholder = input.placeholder || (tipo === 'data' ? 'dd/mm/aaaa' : 'hh:mm');
+    input.classList.add('campo-seletor', tipo === 'data' ? 'campo-data' : 'campo-hora');
+
+    if (tipo === 'data') {
+      Object.defineProperty(input, 'value', {
+        configurable: true,
+        get() { return isoDeExibicao(VALOR_NATIVO.get.call(this)); },
+        set(v) {
+          VALOR_NATIVO.set.call(this, isoValido(v) ? formatarData(v) : (v || ''));
+          this.classList.remove('invalido');
+          this.setCustomValidity('');
+        }
+      });
+    }
+
+    input.addEventListener('input', e => {
+      if (e.detail === 'seletor') return;
+      const bruto = VALOR_NATIVO.get.call(input);
+      if (tipo === 'data') {
+        const d = bruto.replace(/\D/g, '').slice(0, 8);
+        const novo = [d.slice(0, 2), d.slice(2, 4), d.slice(4, 8)].filter(Boolean).join('/');
+        if (novo !== bruto) VALOR_NATIVO.set.call(input, novo);
+      } else if (!bruto.includes(':')) {
+        const d = bruto.replace(/\D/g, '').slice(0, 4);
+        const novo = d.length > 2 ? `${d.slice(0, 2)}:${d.slice(2)}` : d;
+        if (novo !== bruto) VALOR_NATIVO.set.call(input, novo);
+      }
+      input.classList.remove('invalido');
+      input.setCustomValidity('');
+      if (seletor.input === input) renderizarSeletor();
+    });
+    input.addEventListener('blur', () => validarCampoSeletor(input));
+    input.addEventListener('focus', () => abrirSeletor(input));
+    input.addEventListener('click', () => abrirSeletor(input));
+    input.addEventListener('keydown', e => {
+      if (['Escape', 'Tab', 'Enter'].includes(e.key)) fecharSeletor();
+      if (e.key === 'ArrowDown' && seletor.input !== input) { e.preventDefault(); abrirSeletor(input); }
+    });
+  });
+
+  document.addEventListener('mousedown', e => {
+    if (seletor.input && !seletor.pop.contains(e.target) && e.target !== seletor.input) fecharSeletor();
+  });
+  document.addEventListener('focusin', e => {
+    if (seletor.input && e.target !== seletor.input && !seletor.pop.contains(e.target)) fecharSeletor();
+  });
+  window.addEventListener('resize', () => { if (seletor.input) posicionarSeletor(); });
+}
+
+function validarCampoSeletor(input) {
+  const bruto = VALOR_NATIVO.get.call(input).trim();
+  let ok;
+  if (input.dataset.seletor === 'hora') {
+    const normal = normalizarHora(bruto);
+    if (normal !== bruto) { VALOR_NATIVO.set.call(input, normal); dispararMudanca(input); }
+    ok = !normal || horaValida(normal);
+    input.setCustomValidity(ok ? '' : 'Use o formato hh:mm (ex.: 21:30).');
+  } else {
+    ok = !bruto || !!isoDeExibicao(bruto);
+    input.setCustomValidity(ok ? '' : 'Use uma data válida no formato dd/mm/aaaa.');
+  }
+  input.classList.toggle('invalido', !ok);
+}
+function dispararMudanca(input) {
+  input.dispatchEvent(new CustomEvent('input', { bubbles: true, detail: 'seletor' }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+function abrirSeletor(input) {
+  if (seletor.input === input) return;
+  seletor.input = input;
+  seletor.tipo = input.dataset.seletor;
+  if (seletor.tipo === 'data') {
+    const base = input.value ? dataDeIso(input.value) : new Date();
+    seletor.ano = base.getFullYear();
+    seletor.mes = base.getMonth();
+  }
+  seletor.pop.hidden = false;
+  renderizarSeletor();
+  posicionarSeletor();
+  if (seletor.tipo === 'hora') {
+    $$('.hora-lista', seletor.pop).forEach(lista => {
+      const sel = $('.selecionado', lista);
+      lista.scrollTop = sel ? sel.offsetTop - lista.clientHeight / 2 + sel.offsetHeight / 2 : 0;
+    });
+  }
+}
+function fecharSeletor() {
+  if (!seletor.input) return;
+  seletor.pop.hidden = true;
+  seletor.input = null;
+}
+function posicionarSeletor() {
+  const r = seletor.input.getBoundingClientRect();
+  const { offsetWidth: largura, offsetHeight: altura } = seletor.pop;
+  const esquerda = Math.max(8, Math.min(r.left, document.documentElement.clientWidth - largura - 8));
+  let topo = r.bottom + 6;
+  if (topo + altura > window.innerHeight && r.top - altura - 6 > 0) topo = r.top - altura - 6;
+  seletor.pop.style.left = `${esquerda + window.scrollX}px`;
+  seletor.pop.style.top = `${topo + window.scrollY}px`;
+}
+function renderizarSeletor() {
+  if (seletor.tipo === 'data') renderizarCalendario(); else renderizarListaHoras();
+}
+function renderizarCalendario() {
+  const selecionado = seletor.input.value;
+  const hoje = hojeISO();
+  const { ano, mes } = seletor;
+  const inicio = new Date(ano, mes, 1 - new Date(ano, mes, 1).getDay());
+  let dias = '';
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + i);
+    const iso = isoDeData(d);
+    const classes = ['dia'];
+    if (d.getMonth() !== mes) classes.push('fora');
+    if (iso === hoje) classes.push('hoje');
+    if (iso === selecionado) classes.push('selecionado');
+    dias += `<button type="button" class="${classes.join(' ')}" data-iso="${iso}"
+      aria-label="${d.getDate()} de ${MESES_LONGOS[d.getMonth()]} de ${d.getFullYear()}"
+      ${iso === selecionado ? 'aria-pressed="true"' : ''}>${d.getDate()}</button>`;
+  }
+  seletor.pop.innerHTML = `
+    <div class="cal-topo">
+      <button type="button" class="cal-nav" data-nav="-12" aria-label="Ano anterior">«</button>
+      <button type="button" class="cal-nav" data-nav="-1" aria-label="Mês anterior">‹</button>
+      <span class="cal-titulo">${capitalizar(MESES_LONGOS[mes])} de ${ano}</span>
+      <button type="button" class="cal-nav" data-nav="1" aria-label="Próximo mês">›</button>
+      <button type="button" class="cal-nav" data-nav="12" aria-label="Próximo ano">»</button>
+    </div>
+    <div class="cal-semana">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(d => `<span>${d}</span>`).join('')}</div>
+    <div class="cal-dias">${dias}</div>
+    <div class="seletor-rodape">
+      <button type="button" class="botao-texto" data-acao="limpar">Limpar</button>
+      <button type="button" class="botao-texto" data-acao="hoje">Hoje</button>
+    </div>`;
+}
+function renderizarListaHoras() {
+  const atual = normalizarHora(VALOR_NATIVO.get.call(seletor.input));
+  const [hSel, mSel] = horaValida(atual) ? atual.split(':') : ['', ''];
+  const lista = (qtd, sel, col) => Array.from({ length: qtd }, (_, i) => {
+    const v = String(i).padStart(2, '0');
+    return `<button type="button" class="opcao-hora ${v === sel ? 'selecionado' : ''}" data-${col}="${v}">${v}</button>`;
+  }).join('');
+  seletor.pop.innerHTML = `
+    <div class="hora-colunas">
+      <div class="hora-coluna"><div class="hora-titulo">Hora</div><div class="hora-lista">${lista(24, hSel, 'h')}</div></div>
+      <div class="hora-coluna"><div class="hora-titulo">Minuto</div><div class="hora-lista">${lista(60, mSel, 'm')}</div></div>
+    </div>
+    <div class="seletor-rodape">
+      <button type="button" class="botao-texto" data-acao="agora">Agora</button>
+      <button type="button" class="botao" data-acao="ok">OK</button>
+    </div>`;
+}
+function definirValorSeletor(valor, fechar) {
+  const input = seletor.input;
+  if (seletor.tipo === 'data') input.value = valor; else VALOR_NATIVO.set.call(input, valor);
+  input.classList.remove('invalido');
+  input.setCustomValidity('');
+  dispararMudanca(input);
+  if (fechar) fecharSeletor();
+}
+function cliqueNoSeletor(e) {
+  const botao = e.target.closest('button');
+  if (!botao || !seletor.input) return;
+  const { nav, iso, acao, h, m } = botao.dataset;
+  if (nav) {
+    const d = new Date(seletor.ano, seletor.mes + Number(nav), 1);
+    seletor.ano = d.getFullYear();
+    seletor.mes = d.getMonth();
+    renderizarCalendario();
+    posicionarSeletor();
+    return;
+  }
+  if (iso) return definirValorSeletor(iso, true);
+  if (acao === 'hoje') return definirValorSeletor(hojeISO(), true);
+  if (acao === 'limpar') return definirValorSeletor('', true);
+  if (acao === 'ok') return fecharSeletor();
+  if (acao === 'agora') {
+    const agora = new Date();
+    return definirValorSeletor(`${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`, true);
+  }
+  // Escolher a hora mantém aberto (para escolher o minuto); escolher o minuto fecha
+  const atual = normalizarHora(VALOR_NATIVO.get.call(seletor.input));
+  const [hAtual, mAtual] = horaValida(atual) ? atual.split(':') : ['00', '00'];
+  if (h) {
+    definirValorSeletor(`${h}:${mAtual}`, false);
+    $$('[data-h]', seletor.pop).forEach(b => b.classList.toggle('selecionado', b.dataset.h === h));
+    $$('[data-m]', seletor.pop).forEach(b => b.classList.toggle('selecionado', b.dataset.m === mAtual));
+  }
+  if (m) definirValorSeletor(`${hAtual}:${m}`, true);
+}
+
+// ---------- Estrelas (10 estrelas; cada uma = 1 ponto, meia estrela = 0,5) ----------
+const SVG_ESTRELA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.94 6.1 6.66.88-4.87 4.62 1.22 6.6L12 17.5l-5.95 3.2 1.22-6.6L2.4 9.48l6.66-.88z"/></svg>';
+
+function estrelasHtml(qtd = 10) {
+  return Array.from({ length: qtd }, () =>
+    `<span class="estrela"><span class="vazia">${SVG_ESTRELA}</span><span class="cheia">${SVG_ESTRELA}</span></span>`).join('');
+}
+function pintarEstrelas(grupo, valor) {
+  [...grupo.children].forEach((estrela, i) => {
+    estrela.querySelector('.cheia').style.width = `${Math.max(0, Math.min(1, valor - i)) * 100}%`;
+  });
+}
+/** Estrelas só para leitura (lista de reviews). */
+function estrelasLeitura(valor) {
+  const pct = n => `${Math.max(0, Math.min(1, valor - n)) * 100}%`;
+  return `<span class="estrelas leitura" role="img" aria-label="${formatarNota(valor)} de 10">${
+    Array.from({ length: 10 }, (_, i) => `<span class="estrela"><span class="vazia">${SVG_ESTRELA}</span><span class="cheia" style="width:${pct(i)}">${SVG_ESTRELA}</span></span>`).join('')}</span>`;
+}
+
+/**
+ * Liga um grupo de estrelas a um <input type="hidden">.
+ * Clique na metade esquerda = x,5; na direita = ponto cheio. Setas do teclado mudam de meio em meio.
+ */
+function ligarEstrelas(grupo, input) {
+  const valorDoPonteiro = e => {
+    const estrela = e.target.closest('.estrela');
+    if (!estrela) return null;
+    const ret = estrela.getBoundingClientRect();
+    return [...grupo.children].indexOf(estrela) + ((e.clientX - ret.left) < ret.width / 2 ? 0.5 : 1);
+  };
+  const definir = v => { input.value = v; input.dispatchEvent(new Event('input', { bubbles: true })); };
+  grupo.addEventListener('click', e => { const v = valorDoPonteiro(e); if (v != null) definir(v); });
+  grupo.addEventListener('mousemove', e => {
+    const v = valorDoPonteiro(e);
+    if (v != null) { pintarEstrelas(grupo, v); grupo.classList.add('previa-hover'); }
+  });
+  grupo.addEventListener('mouseleave', () => { grupo.classList.remove('previa-hover'); pintarEstrelas(grupo, Number(input.value) || 0); });
+  grupo.addEventListener('keydown', e => {
+    const atual = Number(input.value) || 0;
+    const passos = { ArrowRight: 0.5, ArrowUp: 0.5, ArrowLeft: -0.5, ArrowDown: -0.5 };
+    let novo = null;
+    if (e.key in passos) novo = Math.min(10, Math.max(0.5, atual + passos[e.key]));
+    if (e.key === 'Home') novo = 0.5;
+    if (e.key === 'End') novo = 10;
+    if (novo != null) { e.preventDefault(); definir(novo); }
+  });
+}
+function sincronizarEstrelas(grupo, valor) {
+  pintarEstrelas(grupo, Number(valor) || 0);
+  grupo.setAttribute('aria-valuenow', valor || 0);
+  grupo.setAttribute('aria-valuetext', valor ? `${formatarNota(valor)} de 10` : 'sem nota');
+}
+
+// ---------- Editor de texto formatado ----------
+try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) { /* sem suporte */ }
+
+/** Cria um editor (negrito, itálico, sublinhado, listas e links) dentro de `raiz`. */
+function criarEditorRico(raiz, { rotulo, placeholder }) {
+  const id = raiz.id;
+  raiz.classList.add('campo-rico');
+  raiz.innerHTML = `
+    <span class="rotulo" id="${id}-rotulo">${esc(rotulo)}</span>
+    <div class="editor">
+      <div class="barra-editor" role="toolbar" aria-label="Formatação: ${esc(rotulo)}">
+        <button type="button" data-cmd="bold" title="Negrito (Ctrl+B)" aria-label="Negrito"><strong>B</strong></button>
+        <button type="button" data-cmd="italic" title="Itálico (Ctrl+I)" aria-label="Itálico"><em>I</em></button>
+        <button type="button" data-cmd="underline" title="Sublinhado (Ctrl+U)" aria-label="Sublinhado"><u>U</u></button>
+        <span class="separador"></span>
+        <button type="button" data-cmd="insertUnorderedList" title="Lista com marcadores">Tópicos</button>
+        <button type="button" data-cmd="insertOrderedList" title="Lista numerada">Numerada</button>
+        <span class="separador"></span>
+        <button type="button" data-cmd="link" title="Inserir link (Ctrl+K)">Link</button>
+        <button type="button" data-cmd="unlink" title="Remover link da seleção">Tirar link</button>
+      </div>
+      <div class="barra-link" hidden>
+        <input type="text" class="link-url" placeholder="Cole o endereço (ex.: https://...)" aria-label="Endereço do link">
+        <button type="button" class="botao" data-link="aplicar">Aplicar</button>
+        <button type="button" class="botao-texto" data-link="cancelar">Cancelar</button>
+      </div>
+      <div class="area-editor texto-rico" contenteditable="true" role="textbox" aria-multiline="true"
+           aria-labelledby="${id}-rotulo" data-placeholder="${esc(placeholder)}"></div>
+    </div>`;
+
+  const area = $('.area-editor', raiz), barra = $('.barra-editor', raiz);
+  const barraLink = $('.barra-link', raiz), campoUrl = $('.link-url', raiz);
+  let faixaSalva = null;
+
+  const salvarSelecao = () => {
+    const sel = window.getSelection();
+    faixaSalva = sel.rangeCount && area.contains(sel.getRangeAt(0).commonAncestorContainer) ? sel.getRangeAt(0).cloneRange() : null;
+  };
+  const restaurarSelecao = () => {
+    area.focus();
+    if (!faixaSalva) return;
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(faixaSalva);
+  };
+  const linkNaSelecao = () => {
+    const sel = window.getSelection();
+    if (!sel.rangeCount) return null;
+    for (let no = sel.getRangeAt(0).commonAncestorContainer; no && no !== area; no = no.parentNode) {
+      if (no.nodeName === 'A') return no;
+    }
+    return null;
+  };
+  const atualizarBotoes = () => {
+    ['bold', 'italic', 'underline', 'insertUnorderedList', 'insertOrderedList'].forEach(cmd => {
+      let ativo = false;
+      try { ativo = document.queryCommandState(cmd); } catch (e) { /* ignora */ }
+      $(`[data-cmd="${cmd}"]`, barra).classList.toggle('ativo', ativo);
+    });
+    $('[data-cmd="link"]', barra).classList.toggle('ativo', !!linkNaSelecao());
+  };
+  const abrirBarraLink = () => {
+    salvarSelecao();
+    const link = linkNaSelecao();
+    campoUrl.value = link ? link.getAttribute('href') : '';
+    barraLink.hidden = false;
+    campoUrl.focus();
+  };
+  const fecharBarraLink = () => { barraLink.hidden = true; campoUrl.value = ''; };
+  const aplicarLink = () => {
+    let url = campoUrl.value.trim();
+    if (!url) { fecharBarraLink(); restaurarSelecao(); return; }
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = 'https://' + url;
+    if (!urlSegura(url)) { avisar('Use um endereço que comece com http://, https:// ou mailto:', true); return; }
+    restaurarSelecao();
+    const existente = linkNaSelecao();
+    if (existente) existente.setAttribute('href', url);
+    else if (faixaSalva && !faixaSalva.collapsed) document.execCommand('createLink', false, url);
+    else document.execCommand('insertHTML', false, `<a href="${esc(url)}">${esc(url)}</a>&nbsp;`);
+    fecharBarraLink();
+    atualizarBotoes();
+  };
+
+  barra.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
+  barra.addEventListener('click', e => {
+    const botao = e.target.closest('button[data-cmd]');
+    if (!botao) return;
+    const cmd = botao.dataset.cmd;
+    if (cmd === 'link') { abrirBarraLink(); return; }
+    area.focus();
+    if (cmd === 'unlink') {
+      const link = linkNaSelecao();
+      if (link) {
+        const faixa = document.createRange();
+        faixa.selectNodeContents(link);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(faixa);
+      }
+    }
+    document.execCommand(cmd, false, null);
+    atualizarBotoes();
+  });
+  $('[data-link="aplicar"]', barraLink).addEventListener('click', aplicarLink);
+  $('[data-link="cancelar"]', barraLink).addEventListener('click', () => { fecharBarraLink(); restaurarSelecao(); });
+  campoUrl.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); aplicarLink(); }
+    if (e.key === 'Escape') { e.preventDefault(); fecharBarraLink(); restaurarSelecao(); }
+  });
+  area.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); abrirBarraLink(); }
+  });
+  area.addEventListener('paste', e => { // cola sempre como texto puro
+    e.preventDefault();
+    document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text/plain'));
+  });
+  area.addEventListener('click', e => { if (e.target.closest('a')) e.preventDefault(); });
+  document.addEventListener('selectionchange', () => { if (document.activeElement === area) atualizarBotoes(); });
+
+  return {
+    area,
+    obterHtml: () => sanitizarHtml(area.innerHTML),
+    definirHtml: html => { area.innerHTML = comentarioParaHtml(html); fecharBarraLink(); }
+  };
+}
+</script>
+
+  <script>
+/* =====================================================================
+   js_resumo — página Resumo: frase do período, calendário de dias
+   jogados, gráficos por mês, ranking e números do período.
+   ===================================================================== */
+
+Paginas.resumo = {
+  modo: 'ano', // 'ano' | 'intervalo'
+
+  iniciar() {
+    $('#resumo-ano').addEventListener('input', () => this.renderizar());
+    ['#resumo-de', '#resumo-ate'].forEach(sel => $(sel).addEventListener('input', () => this.renderizar()));
+    $('#resumo-para-intervalo').addEventListener('click', () => { this.modo = 'intervalo'; this.renderizar(); $('#resumo-de').focus(); });
+    $('#resumo-para-ano').addEventListener('click', () => { this.modo = 'ano'; this.renderizar(); });
+  },
+
+  /** { de, ate, rotulo } em ISO; vazio = sem limite. */
+  periodo() {
+    if (this.modo === 'ano') {
+      const ano = $('#resumo-ano').value;
+      return ano ? { de: `${ano}-01-01`, ate: `${ano}-12-31`, rotulo: `Em ${ano}` } : { de: '', ate: '', rotulo: 'Desde o começo do diário' };
+    }
+    const de = $('#resumo-de').value, ate = $('#resumo-ate').value;
+    if (de && ate && de > ate) return { invalido: true };
+    const rotulo = de && ate ? `De ${formatarData(de)} a ${formatarData(ate)}`
+      : de ? `Desde ${formatarData(de)}` : ate ? `Até ${formatarData(ate)}` : 'Desde o começo do diário';
+    return { de, ate, rotulo };
+  },
+
+  renderizar() {
+    const selAno = $('#resumo-ano');
+    const primeiraVez = !selAno.options.length;
+    preencherSelect(selAno, Consultas.anosComSessoes().map(a => ({ valor: a, rotulo: `o ano de ${a}` })), 'todo o histórico');
+    if (primeiraVez) selAno.value = String(new Date().getFullYear());
+    $('#resumo-modo-ano').hidden = this.modo !== 'ano';
+    $('#resumo-modo-intervalo').hidden = this.modo !== 'intervalo';
+
+    const p = this.periodo();
+    if (p.invalido) {
+      $('#resumo-frase').textContent = 'A data inicial está depois da data final. Troque uma delas para ver o resumo.';
+      ['#resumo-calendario', '#graf-sessoes', '#graf-horas', '#resumo-ranking', '#resumo-numeros', '#resumo-tabela'].forEach(s => { $(s).innerHTML = ''; });
+      $('#nota-dias').textContent = $('#nota-mes').textContent = '';
+      this.renderizarBiblioteca();
+      return;
+    }
+    const dentro = d => d && (!p.de || d >= p.de) && (!p.ate || d <= p.ate);
+    const sessoes = estado.sessoes.filter(s => dentro(s.data));
+    const reviews = estado.reviews.filter(r => dentro(r.data));
+    const total = sessoes.reduce((t, s) => t + (Number(s.duracao_min) || 0), 0);
+    const porJogo = Object.entries(Consultas.minutosPorJogo(sessoes)).sort((a, b) => b[1] - a[1]);
+
+    this.renderizarFrase(p, sessoes, total, porJogo);
+    const meses = this.mesesDoPeriodo(p, sessoes);
+    this.renderizarCalendario(meses, sessoes);
+    this.renderizarGraficos(meses, sessoes);
+    this.renderizarRanking(porJogo);
+    this.renderizarNumeros(sessoes, total, reviews);
+    this.renderizarBiblioteca();
+  },
+
+  renderizarFrase(p, sessoes, total, porJogo) {
+    if (!sessoes.length) {
+      $('#resumo-frase').innerHTML = `${esc(p.rotulo)}, nenhuma sessão anotada ainda.
+        <button type="button" class="botao-inline" data-ir="sessoes">Anotar a primeira</button>`;
+      $('[data-ir]', $('#resumo-frase')).addEventListener('click', () => { irPara('sessoes'); Paginas.sessoes.abrirFicha(null); });
+      return;
+    }
+    const tempo = total >= 60 ? plural(Math.round(total / 60), 'hora') : plural(total, 'minuto');
+    $('#resumo-frase').innerHTML = `${esc(p.rotulo)} você jogou <b>${plural(porJogo.length, 'jogo')}</b>
+      em <b>${plural(sessoes.length, 'sessão', 'sessões')}</b>, somando <b>${tempo}</b>,
+      cerca de ${formatarDuracao(total / sessoes.length)} por vez.`;
+  },
+
+  /** Lista 'AAAA-MM' do período (ou do intervalo com sessões, se não houver limite). */
+  mesesDoPeriodo(p, sessoes) {
+    const datas = sessoes.map(s => s.data).sort();
+    const inicio = (p.de || datas[0] || '').slice(0, 7);
+    const fim = (p.ate || datas[datas.length - 1] || '').slice(0, 7);
+    if (!inicio || !fim) return [];
+    const meses = [];
+    let [a, m] = inicio.split('-').map(Number);
+    const [af, mf] = fim.split('-').map(Number);
+    while (a < af || (a === af && m <= mf)) {
+      meses.push(`${a}-${String(m).padStart(2, '0')}`);
+      if (++m > 12) { m = 1; a++; }
+    }
+    return meses;
+  },
+
+  renderizarCalendario(meses, sessoes) {
+    const bloco = $('#bloco-calendario');
+    // Calendário só faz sentido até 2 anos; acima disso os gráficos mensais bastam
+    if (!meses.length || meses.length > 24) { bloco.hidden = true; return; }
+    bloco.hidden = false;
+    const porDia = {};
+    sessoes.forEach(s => {
+      const d = (porDia[s.data] = porDia[s.data] || { min: 0, qtd: 0 });
+      d.min += Number(s.duracao_min) || 0;
+      d.qtd++;
+    });
+    const variosAnos = new Set(meses.map(m => m.slice(0, 4))).size > 1;
+    $('#resumo-calendario').innerHTML = meses.map(chave => {
+      const [a, m] = chave.split('-').map(Number);
+      const primeiro = new Date(a, m - 1, 1).getDay();
+      const total = new Date(a, m, 0).getDate();
+      let dias = '<span class="dia sem-dia"></span>'.repeat(primeiro);
+      for (let d = 1; d <= total; d++) {
+        const iso = `${chave}-${String(d).padStart(2, '0')}`;
+        const info = porDia[iso];
+        const nivel = !info ? '' : info.min < 120 ? 'n1' : info.min < 240 ? 'n2' : 'n3';
+        const dica = info ? `${DIAS_SEMANA_CURTOS[new Date(a, m - 1, d).getDay()]}, ${formatarData(iso)}: ${formatarDuracao(info.min)} em ${plural(info.qtd, 'sessão', 'sessões')}` : '';
+        dias += `<span class="dia ${nivel}"${dica ? ` data-dica="${esc(dica)}"` : ''}></span>`;
+      }
+      return `<div class="mes"><h4>${MESES_CURTOS[m - 1]}${variosAnos ? ` ${String(a).slice(2)}` : ''}</h4><div class="dias">${dias}</div></div>`;
+    }).join('');
+    const qtdDias = Object.keys(porDia).length;
+    $('#nota-dias').textContent = qtdDias ? `${plural(qtdDias, 'dia')} com o controle na mão` : '';
+  },
+
+  renderizarGraficos(meses, sessoes) {
+    const porMes = Object.fromEntries(meses.map(m => [m, { qtd: 0, min: 0, jogos: {} }]));
+    sessoes.forEach(s => {
+      const m = porMes[s.data.slice(0, 7)];
+      if (!m) return;
+      m.qtd++;
+      m.min += Number(s.duracao_min) || 0;
+      m.jogos[s.jogo_id] = (m.jogos[s.jogo_id] || 0) + 1;
+    });
+    const variosAnos = new Set(meses.map(m => m.slice(0, 4))).size > 1;
+    const rotulo = m => `${MESES_CURTOS[Number(m.slice(5)) - 1]}${variosAnos ? '/' + m.slice(2, 4) : ''}`;
+    const recorde = meses.reduce((r, m) => (!r || porMes[m].qtd > porMes[r].qtd ? m : r), null);
+
+    desenharLinha($('#graf-sessoes'), meses.map(m => ({
+      rotulo: rotulo(m), valor: porMes[m].qtd, texto: String(porMes[m].qtd),
+      dica: `${rotulo(m)}: ${plural(porMes[m].qtd, 'sessão', 'sessões')}`
+    })), 'Sessões por mês');
+    desenharBarras($('#graf-horas'), meses.map(m => ({
+      rotulo: rotulo(m), valor: porMes[m].min, texto: porMes[m].min ? formatarHorasInteiras(porMes[m].min) : '0',
+      dica: `${rotulo(m)}: ${formatarDuracao(porMes[m].min)}`
+    })), 'Horas jogadas por mês');
+
+    // Anotação na margem: o mês mais cheio e o jogo da vez nele
+    if (recorde && porMes[recorde].qtd) {
+      const [idTop] = Object.entries(porMes[recorde].jogos).sort((a, b) => b[1] - a[1])[0];
+      const nomeMes = MESES_LONGOS[Number(recorde.slice(5)) - 1];
+      $('#nota-mes').textContent = `${nomeMes} foi o mês mais cheio, e o jogo da vez foi ${Consultas.nomeJogo(idTop)}`;
+    } else {
+      $('#nota-mes').textContent = '';
+    }
+
+    $('#resumo-tabela').innerHTML = meses.length ? `
+      <table class="tabela-simples">
+        <thead><tr><th>Mês</th><th class="num">Sessões</th><th class="num">Tempo jogado</th></tr></thead>
+        <tbody>${meses.map(m => `<tr><td>${capitalizar(MESES_LONGOS[Number(m.slice(5)) - 1])} de ${m.slice(0, 4)}</td>
+          <td class="num">${porMes[m].qtd}</td><td class="num">${formatarDuracao(porMes[m].min)}</td></tr>`).join('')}</tbody>
+      </table>` : vazio('Sem sessões neste período.');
+  },
+
+  renderizarRanking(porJogo) {
+    $('#resumo-ranking').innerHTML = porJogo.length
+      ? porJogo.slice(0, 8).map(([id, min]) => `<li><span>${esc(Consultas.nomeJogo(id))}</span><span class="pontos"></span><strong>${formatarDuracao(min)}</strong></li>`).join('')
+      : '<li class="vazio">Nada por aqui ainda.</li>';
+  },
+
+  renderizarNumeros(sessoes, total, reviews) {
+    const maior = sessoes.reduce((m, s) => (!m || Number(s.duracao_min) > Number(m.duracao_min) ? s : m), null);
+    const dias = new Set(sessoes.map(s => s.data)).size;
+    const linha = (rotulo, valor) => `<div><dt>${rotulo}</dt><dd class="pontos"></dd><dd><strong>${valor}</strong></dd></div>`;
+    $('#resumo-numeros').innerHTML = sessoes.length ? [
+      linha('Maior sessão', `${formatarDuracao(maior.duracao_min)} <small>${esc(Consultas.nomeJogo(maior.jogo_id))}, ${formatarData(maior.data).slice(0, 5)}</small>`),
+      linha('Média por sessão', formatarDuracao(total / sessoes.length)),
+      linha('Dias com jogatina', dias),
+      linha('Reviews escritas', reviews.length)
+    ].join('') : '<div class="vazio">Nada por aqui ainda.</div>';
+  },
+
+  renderizarBiblioteca() {
+    const conta = (...st) => estado.jogos.filter(j => st.includes(j.status)).length;
+    if (!estado.jogos.length) {
+      $('#resumo-biblioteca').textContent = 'Nenhum jogo anotado na biblioteca ainda.';
+      return;
+    }
+    const zerados = conta('Zerado', 'Platinado'), platinados = conta('Platinado');
+    const partes = [
+      conta('Jogando') && `${conta('Jogando')} jogando`,
+      zerados && `${plural(zerados, 'zerado')}${platinados ? ` (${plural(platinados, 'platinado')})` : ''}`,
+      conta('Na fila') && `${conta('Na fila')} na fila`,
+      conta('Abandonado') && plural(conta('Abandonado'), 'abandonado')
+    ].filter(Boolean);
+    const lista = partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}` : partes[0];
+    const n = estado.jogos.length;
+    $('#resumo-biblioteca').textContent = `${n} ${n === 1 ? 'jogo anotado' : 'jogos anotados'}: ${lista}.`;
+  }
+};
+
+/**
+ * Gráfico de linha de uma série só, em SVG (sem biblioteca externa).
+ * itens: [{ rotulo, valor, texto, dica }]. Mostra o valor só no ponto mais alto e no último;
+ * os demais aparecem ao passar o mouse (guia vertical + dica). Redesenha quando a largura muda.
+ */
+function desenharLinha(alvo, itens, titulo) {
+  alvo._grafico = { itens, titulo, largura: 0 };
+  if (!alvo._observador && 'ResizeObserver' in window) {
+    alvo._observador = new ResizeObserver(() => redesenharLinha(alvo));
+    alvo._observador.observe(alvo);
+  }
+  redesenharLinha(alvo, true);
+}
+
+function redesenharLinha(alvo, forcar) {
+  const g = alvo._grafico;
+  if (!g) return;
+  const largura = alvo.clientWidth;
+  if (!largura || (!forcar && largura === g.largura)) return; // página escondida ou nada mudou
+  g.largura = largura;
+  const { itens, titulo } = g;
+  if (!itens.length) { alvo.innerHTML = vazio('Sem sessões neste período.'); return; }
+
+  const altura = 170, topo = 26, base = altura - 1;
+  const n = itens.length;
+  const max = Math.max(...itens.map(i => i.valor), 1);
+  const x = i => ((i + 0.5) / n) * largura;
+  const y = v => base - (v / max) * (base - topo);
+  const caminho = itens.map((it, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(it.valor).toFixed(1)}`).join(' ');
+
+  const iMax = itens.reduce((m, it, i) => (it.valor > itens[m].valor ? i : m), 0);
+  const comRotulo = new Set([iMax, n - 1]);
+  const faixa = largura / n;
+
+  alvo.innerHTML = `
+    <svg class="grafico-linha" width="${largura}" height="${altura}" role="img" aria-label="${esc(titulo)}. Os números estão na tabela abaixo.">
+      <line class="linha-base" x1="0" x2="${largura}" y1="${base}" y2="${base}"></line>
+      <path class="linha-traco" d="${caminho}"></path>
+      ${itens.map((it, i) => `
+        <g class="ponto" data-dica="${esc(it.dica)}">
+          <rect class="alvo-ponto" x="${(i * faixa).toFixed(1)}" y="0" width="${faixa.toFixed(1)}" height="${altura}"></rect>
+          <line class="guia" x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${topo - 8}" y2="${base}"></line>
+          <circle cx="${x(i).toFixed(1)}" cy="${y(it.valor).toFixed(1)}" r="5"></circle>
+          ${comRotulo.has(i) && it.valor ? `<text x="${x(i).toFixed(1)}" y="${(y(it.valor) - 11).toFixed(1)}">${esc(it.texto)}</text>` : ''}
+        </g>`).join('')}
+    </svg>
+    <div class="rotulos-barras rotulos-linha" style="grid-template-columns:repeat(${n}, minmax(0, 1fr))" aria-hidden="true">
+      ${itens.map((it, i) => `<span>${n > 18 && i % 2 ? '' : esc(it.rotulo)}</span>`).join('')}
+    </div>`;
+}
+
+/**
+ * Gráfico de barras de uma série só, em HTML (sem biblioteca externa).
+ * itens: [{ rotulo, valor, texto, dica }].
+ */
+function desenharBarras(alvo, itens, titulo) {
+  if (!itens.length) { alvo.innerHTML = vazio('Sem sessões neste período.'); return; }
+  const max = Math.max(...itens.map(i => i.valor), 1);
+  const colunas = `repeat(${itens.length}, minmax(0, 1fr))`;
+  const poucos = itens.length > 18; // muitos meses: esconde rótulos alternados
+  alvo.innerHTML = `
+    <div class="barras" role="img" aria-label="${esc(titulo)}. Os números estão na tabela abaixo." style="grid-template-columns:${colunas}">
+      ${itens.map(i => `<div class="coluna" data-dica="${esc(i.dica)}">
+        <span class="valor">${i.valor ? esc(i.texto) : ''}</span>
+        <span class="barra" style="height:${(i.valor / max) * 100}%"></span>
+      </div>`).join('')}
+    </div>
+    <div class="rotulos-barras" style="grid-template-columns:${colunas}" aria-hidden="true">
+      ${itens.map((i, n) => `<span>${poucos && n % 2 ? '' : esc(i.rotulo)}</span>`).join('')}
+    </div>`;
+}
+</script>
+
+  <script>
+/* =====================================================================
+   js_biblioteca — página Biblioteca: jogos agrupados por status,
+   filtros e a ficha de cadastro (com capa).
+   ===================================================================== */
+
+const GRUPOS_STATUS = [
+  { titulo: 'Jogando agora', status: ['Jogando'] },
+  { titulo: 'Zerados e platinados', status: ['Zerado', 'Platinado'] },
+  { titulo: 'Na fila', status: ['Na fila'] },
+  { titulo: 'Abandonados', status: ['Abandonado'] }
+];
+
+Paginas.biblioteca = {
+  imagem: { nova: null, remover: false },
+
+  iniciar() {
+    ['#bib-busca', '#bib-filtro-status', '#bib-filtro-plataforma', '#bib-filtro-possui']
+      .forEach(sel => $(sel).addEventListener('input', () => this.renderizarLista()));
+    $('#bib-novo').addEventListener('click', () => this.abrirFicha(null));
+    $('#bib-grupos').addEventListener('click', e => this.acaoNaLista(e));
+
+    const form = $('#form-jogo');
+    form.addEventListener('submit', e => this.salvar(e));
+    $('[data-cancelar]', form).addEventListener('click', () => fecharFicha(form));
+    $('#jogo-imagem').addEventListener('change', e => this.escolherImagem(e));
+    $('#jogo-remover-imagem').addEventListener('click', () => {
+      this.imagem = { nova: null, remover: true };
+      this.mostrarCapa('');
+    });
+  },
+
+  renderizar() {
+    preencherSelect($('#bib-filtro-status'), GRUPOS_STATUS.map(g => ({ valor: g.titulo, rotulo: g.titulo })), 'Todos os status');
+    preencherSelect($('#bib-filtro-plataforma'), Consultas.plataformasConhecidas(), 'Todas as plataformas');
+    preencherSelect($('#jogo-status'), estado.constantes.status);
+    this.renderizarLista();
+  },
+
+  renderizarLista() {
+    const busca = $('#bib-busca').value.trim().toLowerCase();
+    const fGrupo = $('#bib-filtro-status').value;
+    const fPlat = $('#bib-filtro-plataforma').value;
+    const fPossui = $('#bib-filtro-possui').value;
+    const minutos = Consultas.minutosPorJogo();
+    const notas = Consultas.notasPorJogo();
+
+    const visiveis = Consultas.jogosOrdenados().filter(j =>
+      (!busca || j.nome.toLowerCase().includes(busca)) &&
+      (!fPlat || Consultas.plataformasDe(j).includes(fPlat)) &&
+      (!fPossui || j.possui === fPossui));
+
+    const plataformas = new Set(estado.jogos.flatMap(j => Consultas.plataformasDe(j)));
+    const filtrando = busca || fGrupo || fPlat || fPossui;
+    $('#bib-contagem').textContent = !estado.jogos.length ? '' : filtrando
+      ? `Mostrando ${visiveis.filter(j => !fGrupo || GRUPOS_STATUS.find(g => g.titulo === fGrupo).status.includes(j.status)).length} de ${plural(estado.jogos.length, 'jogo')}`
+      : `${plural(estado.jogos.length, 'jogo')} em ${plural(plataformas.size, 'plataforma')}`;
+
+    if (!estado.jogos.length) {
+      $('#bib-grupos').innerHTML = vazio('Sua biblioteca ainda está em branco. Use "Anotar jogo novo" para começar.');
+      return;
+    }
+
+    const html = GRUPOS_STATUS
+      .filter(g => !fGrupo || g.titulo === fGrupo)
+      .map(g => {
+        const jogos = visiveis.filter(j => g.status.includes(j.status));
+        if (!jogos.length) return '';
+        return `<section class="grupo" aria-label="${esc(g.titulo)}">
+          <h3>${esc(g.titulo)} <span class="qtd">${jogos.length}</span></h3>
+          ${jogos.map(j => this.entrada(j, minutos[j.id], notas[j.id])).join('')}
+        </section>`;
+      }).join('');
+    $('#bib-grupos').innerHTML = html || vazio('Nenhum jogo com esses filtros.');
+  },
+
+  entrada(j, min, nota) {
+    const classe = { 'Jogando': 'jogando', 'Zerado': 'zerado', 'Platinado': 'platinado', 'Na fila': 'na-fila', 'Abandonado': 'abandonado' }[j.status] || '';
+    return `<article class="entrada-jogo ${classe}">
+      ${capaHtml(j)}
+      <div class="entrada-info">
+        <h4 class="nome">${esc(j.nome)}${j.status === 'Abandonado' ? ' <span class="so-leitor">(abandonado)</span>' : ''}</h4>
+        ${j.status === 'Platinado' ? '<p class="nota-mao ouro">platinado!</p>' : ''}
+        ${j.observacoes ? `<p class="nota-mao">${esc(j.observacoes)}</p>` : ''}
+      </div>
+      <div class="entrada-plat">${esc(Consultas.plataformasDe(j).join(', ') || '–')}${j.possui === 'Não' ? '<span class="nota-mao">ainda não tenho</span>' : ''}</div>
+      <div class="entrada-tempo num">${min ? formatarDuracao(min) : '<span class="suave">não comecei</span>'}</div>
+      <div class="entrada-nota num">${nota ? `<strong>${formatarNota(nota.media)}</strong>${nota.qtd > 1 ? ` <small>(${nota.qtd})</small>` : ''}` : '<span class="suave">–</span>'}</div>
+      <div class="entrada-acoes">
+        <button type="button" class="botao-texto" data-acao="avaliar" data-id="${esc(j.id)}">Avaliar</button>
+        <button type="button" class="botao-texto" data-acao="editar" data-id="${esc(j.id)}">Editar</button>
+        <button type="button" class="botao-texto perigo" data-acao="excluir" data-id="${esc(j.id)}">Excluir</button>
+      </div>
+    </article>`;
+  },
+
+  async acaoNaLista(e) {
+    const botao = e.target.closest('[data-acao]');
+    if (!botao) return;
+    const jogo = estado.jogoPorId[botao.dataset.id];
+    if (botao.dataset.acao === 'editar') this.abrirFicha(jogo);
+    if (botao.dataset.acao === 'avaliar') { irPara('reviews'); Paginas.reviews.abrirFicha(null, jogo.id); }
+    if (botao.dataset.acao === 'excluir' && confirm(`Excluir "${jogo.nome}" da biblioteca?`)) {
+      await executar('excluirJogo', [jogo.id], 'Jogo excluído.');
+    }
+  },
+
+  abrirFicha(jogo) {
+    const form = $('#form-jogo');
+    form.reset();
+    campo(form, 'id').value = '';
+    this.imagem = { nova: null, remover: false };
+    this.mostrarCapa(jogo && jogo.imagem_id ? urlImagem(jogo.imagem_id, 300) : '');
+    $('[data-titulo]', form).textContent = jogo ? `Editando ${jogo.nome}` : 'Jogo novo';
+
+    // Suas plataformas + as que o jogo já tinha (se uma saiu da aba, continua aparecendo neste jogo)
+    const marcadas = Consultas.plataformasDe(jogo);
+    const opcoes = [...new Set([...estado.plataformas, ...marcadas])];
+    $('#jogo-plataformas').innerHTML = opcoes.length
+      ? opcoes.map(p => `<label class="marcacao"><input type="checkbox" value="${esc(p)}" ${marcadas.includes(p) ? 'checked' : ''}><span>${esc(p)}</span></label>`).join('')
+      : '<span class="suave">Nenhuma plataforma cadastrada. Adicione na aba "Plataformas" da planilha e recarregue a página.</span>';
+
+    if (jogo) definirCampos(form, { id: jogo.id, nome: jogo.nome, status: jogo.status, possui: jogo.possui, observacoes: jogo.observacoes });
+    else campo(form, 'status').value = 'Na fila';
+    abrirFicha(form);
+    campo(form, 'nome').focus({ preventScroll: true });
+  },
+
+  mostrarCapa(src) {
+    $('#jogo-capa-preview').innerHTML = src
+      ? `<img src="${esc(src)}" alt="Capa escolhida" referrerpolicy="no-referrer">`
+      : '<span>sem capa</span>';
+    $('#jogo-remover-imagem').hidden = !src;
+  },
+
+  async escolherImagem(e) {
+    const arquivo = e.target.files[0];
+    e.target.value = '';
+    if (!arquivo) return;
+    if (!arquivo.type.startsWith('image/')) { avisar('Escolha um arquivo de imagem.', true); return; }
+    if (!estado.ajustes.pasta_drive_id) { avisar('Escolha primeiro a pasta do Drive na página Ajustes.', true); return; }
+    try {
+      const dataUrl = await redimensionarImagem(arquivo, 800);
+      this.imagem = { nova: { base64: dataUrl.split(',')[1], mimeType: 'image/jpeg' }, remover: false };
+      this.mostrarCapa(dataUrl);
+    } catch (erro) {
+      avisar('Não consegui ler essa imagem. Tente outro arquivo JPG, PNG ou WEBP.', true);
+    }
+  },
+
+  async salvar(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const dados = lerFormulario(form);
+    dados.plataformas = $$('#jogo-plataformas input:checked').map(i => i.value);
+    dados.imagem = this.imagem.nova;
+    dados.remover_imagem = this.imagem.remover;
+    if (await executar('salvarJogo', [dados], dados.id ? 'Jogo atualizado.' : 'Jogo anotado.')) fecharFicha(form);
+  }
+};
+</script>
+
+  <script>
+/* =====================================================================
+   js_sessoes — página Sessões: diário de sessões agrupado por mês,
+   com a data na margem, e a ficha de sessão nova.
+   ===================================================================== */
+
+Paginas.sessoes = {
+  editor: null,
+  ultimoJogo: '', // em sessão nova, sugere o último jogo usado
+
+  iniciar() {
+    this.editor = criarEditorRico($('#editor-sessao'), {
+      rotulo: 'Comentário (opcional)',
+      placeholder: 'Algo para lembrar desta sessão: onde parei, o que aconteceu...'
+    });
+    ['#ses-filtro-jogo', '#ses-filtro-ano'].forEach(sel => $(sel).addEventListener('input', () => this.renderizarLista()));
+    $('#ses-nova').addEventListener('click', () => this.abrirFicha(null));
+    $('#ses-lista').addEventListener('click', e => this.acaoNaLista(e));
+
+    const form = $('#form-sessao');
+    form.addEventListener('input', () => this.atualizarDuracao());
+    form.addEventListener('submit', e => this.salvar(e));
+    $('[data-cancelar]', form).addEventListener('click', () => this.fecharFicha());
+  },
+
+  renderizar() {
+    const opcoes = opcoesDeJogos();
+    preencherSelect($('#sessao-jogo'), opcoes, 'Escolha um jogo');
+    preencherSelect($('#ses-filtro-jogo'), opcoes, 'Todos os jogos');
+    const selAno = $('#ses-filtro-ano');
+    const primeiraVez = !selAno.options.length;
+    preencherSelect(selAno, Consultas.anosComSessoes(), 'Todos os anos');
+    if (primeiraVez) selAno.value = String(new Date().getFullYear());
+    this.renderizarLista();
+  },
+
+  renderizarLista() {
+    const fJogo = $('#ses-filtro-jogo').value, fAno = $('#ses-filtro-ano').value;
+    const lista = estado.sessoes
+      .filter(s => (!fJogo || s.jogo_id === fJogo) && (!fAno || s.data.startsWith(fAno)))
+      .sort((a, b) => (b.data + b.inicio).localeCompare(a.data + a.inicio));
+    const total = lista.reduce((t, s) => t + (Number(s.duracao_min) || 0), 0);
+
+    const recorte = [fAno ? `Em ${fAno}` : 'No total', fJogo ? `de ${Consultas.nomeJogo(fJogo)}` : ''].filter(Boolean).join(' ');
+    $('#ses-frase').innerHTML = lista.length
+      ? `${esc(recorte)}: <b>${formatarDuracao(total)}</b> em <b>${plural(lista.length, 'sessão', 'sessões')}</b>, média de ${formatarDuracao(total / lista.length)} por sessão.`
+      : `${esc(recorte)}: nenhuma sessão anotada.`;
+
+    const ranking = Object.entries(Consultas.minutosPorJogo(lista)).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    $('#ses-ranking').hidden = !!fJogo || !ranking.length;
+    $('#ses-ranking').innerHTML = ranking.map(([id, m]) =>
+      `<li><span>${esc(Consultas.nomeJogo(id))}</span><span class="pontos"></span><strong>${formatarDuracao(m)}</strong></li>`).join('');
+
+    if (!lista.length) { $('#ses-lista').innerHTML = vazio('Use "Anotar sessão" para registrar quando você jogou.'); return; }
+
+    const porMes = [];
+    lista.forEach(s => {
+      const chave = s.data.slice(0, 7);
+      if (!porMes.length || porMes[porMes.length - 1].chave !== chave) porMes.push({ chave, itens: [] });
+      porMes[porMes.length - 1].itens.push(s);
+    });
+    $('#ses-lista').innerHTML = porMes.map(({ chave, itens }) => {
+      const min = itens.reduce((t, s) => t + (Number(s.duracao_min) || 0), 0);
+      const titulo = `${capitalizar(MESES_LONGOS[Number(chave.slice(5)) - 1])} de ${chave.slice(0, 4)}`;
+      return `<section class="mes-sessoes" aria-label="${titulo}">
+        <h3>${titulo} <span class="qtd">${formatarDuracao(min)} em ${plural(itens.length, 'sessão', 'sessões')}</span></h3>
+        ${itens.map(s => this.entrada(s)).join('')}
+      </section>`;
+    }).join('');
+  },
+
+  entrada(s) {
+    const d = dataDeIso(s.data);
+    return `<article class="entrada-sessao com-margem">
+      <p class="margem data-margem"><span class="dia-num">${d.getDate()}</span> ${DIAS_SEMANA_CURTOS[d.getDay()]}</p>
+      <div class="sessao-linha">
+        <span class="data-inline">${DIAS_SEMANA_CURTOS[d.getDay()]}, ${d.getDate()}</span>
+        <strong class="sessao-jogo">${esc(Consultas.nomeJogo(s.jogo_id))}</strong>
+        <span class="sessao-horario">${esc(s.inicio)} – ${esc(s.fim)}${passaDaMeiaNoite(s.inicio, s.fim) ? ' <span class="suave">(+1 dia)</span>' : ''}</span>
+        <span class="sessao-duracao num">${formatarDuracao(s.duracao_min)}</span>
+        <span class="entrada-acoes">
+          <button type="button" class="botao-texto" data-acao="editar" data-id="${esc(s.id)}">Editar</button>
+          <button type="button" class="botao-texto perigo" data-acao="excluir" data-id="${esc(s.id)}">Excluir</button>
+        </span>
+      </div>
+      ${blocoComentario(s.comentario, 'comentario-sessao')}
+    </article>`;
+  },
+
+  async acaoNaLista(e) {
+    const botao = e.target.closest('[data-acao]');
+    if (!botao) return;
+    const sessao = estado.sessoes.find(s => s.id === botao.dataset.id);
+    if (botao.dataset.acao === 'editar') this.abrirFicha(sessao);
+    if (botao.dataset.acao === 'excluir' &&
+        confirm(`Excluir a sessão de ${Consultas.nomeJogo(sessao.jogo_id)} em ${formatarData(sessao.data)}?`)) {
+      await executar('excluirSessao', [sessao.id], 'Sessão excluída.');
+    }
+  },
+
+  abrirFicha(sessao) {
+    const form = $('#form-sessao');
+    form.reset();
+    campo(form, 'id').value = '';
+    if (sessao) {
+      definirCampos(form, { id: sessao.id, jogo_id: sessao.jogo_id, data: sessao.data, inicio: sessao.inicio, fim: sessao.fim });
+    } else {
+      campo(form, 'data').value = hojeISO();
+      const jogando = Consultas.jogosOrdenados().find(j => j.status === 'Jogando');
+      campo(form, 'jogo_id').value = $('#ses-filtro-jogo').value || this.ultimoJogo || (jogando ? jogando.id : '');
+    }
+    this.editor.definirHtml(sessao ? sessao.comentario : '');
+    $('[data-titulo]', form).textContent = sessao ? 'Editando sessão' : 'Sessão nova';
+    this.atualizarDuracao();
+    abrirFicha(form);
+  },
+
+  fecharFicha() {
+    fecharFicha($('#form-sessao'));
+    this.editor.definirHtml('');
+    $('#sessao-duracao').textContent = '';
+  },
+
+  atualizarDuracao() {
+    const form = $('#form-sessao');
+    const inicio = campo(form, 'inicio').value, fim = campo(form, 'fim').value;
+    const d = calcularDuracao(inicio, fim);
+    $('#sessao-duracao').textContent = d == null ? '' :
+      `Duração: ${formatarDuracao(d)}${passaDaMeiaNoite(inicio, fim) ? ' (passa da meia-noite)' : ''}`;
+  },
+
+  async salvar(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const dados = lerFormulario(form);
+    dados.comentario = this.editor.obterHtml();
+    this.ultimoJogo = dados.jogo_id;
+    if (await executar('salvarSessao', [dados], dados.id ? 'Sessão atualizada.' : 'Sessão anotada.')) this.fecharFicha();
+  }
+};
+</script>
+
+  <script>
+/* =====================================================================
+   js_reviews — página Reviews: notas por estrela, fator replay,
+   comentário formatado e prévia da nota final.
+   ===================================================================== */
+
+Paginas.reviews = {
+  editor: null,
+
+  iniciar() {
+    this.editor = criarEditorRico($('#editor-review'), { rotulo: 'Comentário', placeholder: 'O que você achou do jogo...' });
+    ['#rev-filtro-jogo', '#rev-ordem'].forEach(sel => $(sel).addEventListener('input', () => this.renderizarLista()));
+    $('#rev-nova').addEventListener('click', () => this.abrirFicha(null, $('#rev-filtro-jogo').value));
+    $('#rev-lista').addEventListener('click', e => this.acaoNaLista(e));
+
+    const form = $('#form-review');
+    form.addEventListener('input', e => {
+      if (e.target.name === 'jogo_id') this.atualizarPlataformas('');
+      this.atualizarPrevia();
+    });
+    form.addEventListener('submit', e => this.salvar(e));
+    $('[data-cancelar]', form).addEventListener('click', () => fecharFicha(form));
+  },
+
+  /** Monta as linhas de nota uma vez (as categorias vêm do servidor). */
+  montarNotas() {
+    const cont = $('#review-notas');
+    if (cont.dataset.montado || !estado.constantes.categorias.length) return;
+    const categorias = [...estado.constantes.categorias].sort((a, b) => !!a.booleano - !!b.booleano);
+    cont.innerHTML = categorias.map(c => c.booleano
+      ? `<div class="linha-nota">
+           <span class="rotulo-nota" id="rot-${c.chave}">${esc(c.rotulo)}</span>
+           <div class="escolha" role="radiogroup" aria-labelledby="rot-${c.chave}">
+             <label><input type="radio" name="${c.chave}" value="Sim"> Sim</label>
+             <label><input type="radio" name="${c.chave}" value="Não"> Não</label>
+           </div>
+         </div>`
+      : `<div class="linha-nota">
+           <span class="rotulo-nota" id="rot-${c.chave}">${esc(c.rotulo)}</span>
+           <div class="estrelas" data-chave="${c.chave}" tabindex="0" role="slider"
+                aria-labelledby="rot-${c.chave}" aria-valuemin="0.5" aria-valuemax="10">${estrelasHtml()}</div>
+           <output data-saida="${c.chave}">–</output>
+           <input type="hidden" name="${c.chave}" value="">
+         </div>`).join('');
+    $$('.estrelas', cont).forEach(g => ligarEstrelas(g, campo($('#form-review'), g.dataset.chave)));
+    cont.dataset.montado = '1';
+  },
+
+  renderizar() {
+    this.montarNotas();
+    const opcoes = opcoesDeJogos();
+    preencherSelect($('#review-jogo'), opcoes, 'Escolha um jogo');
+    preencherSelect($('#rev-filtro-jogo'), opcoes, 'Todos os jogos');
+    this.renderizarLista();
+  },
+
+  renderizarLista() {
+    const fJogo = $('#rev-filtro-jogo').value;
+    const porNota = $('#rev-ordem').value === 'nota';
+    const lista = estado.reviews
+      .filter(r => !fJogo || r.jogo_id === fJogo)
+      .sort((a, b) => porNota ? (b.nota_final || 0) - (a.nota_final || 0) : b.data.localeCompare(a.data));
+    $('#rev-lista').innerHTML = lista.length
+      ? lista.map(r => this.entrada(r)).join('')
+      : vazio(fJogo ? 'Nenhuma review deste jogo ainda.' : 'Nenhuma review escrita ainda. Use "Escrever review" ou o botão "Avaliar" na Biblioteca.');
+  },
+
+  entrada(r) {
+    const jogo = estado.jogoPorId[r.jogo_id];
+    const notas = estado.constantes.categorias.map(c => c.booleano
+      ? `<div class="nota-cat"><dt>${esc(c.rotulo)}</dt><dd><span class="sim-nao">${esc(r[c.chave])}</span></dd></div>`
+      : `<div class="nota-cat"><dt>${esc(c.rotulo)}</dt><dd>${estrelasLeitura(Number(r[c.chave]))}<span class="num">${formatarNota(r[c.chave])}</span></dd></div>`).join('');
+    return `<article class="entrada-review">
+      ${capaHtml(jogo)}
+      <header class="review-cabeca">
+        <h3>${esc(Consultas.nomeJogo(r.jogo_id))}</h3>
+        <p class="meta">${esc(r.plataforma)}, ${formatarDataLonga(r.data)}</p>
+      </header>
+      <div class="review-corpo">
+        <dl class="review-notas">${notas}</dl>
+        ${blocoComentario(r.comentario)}
+        <div class="entrada-acoes">
+          <button type="button" class="botao-texto" data-acao="editar" data-id="${esc(r.id)}">Editar</button>
+          <button type="button" class="botao-texto perigo" data-acao="excluir" data-id="${esc(r.id)}">Excluir</button>
+        </div>
+      </div>
+      <p class="nota-final" aria-label="Nota final ${formatarNota(r.nota_final)}">${formatarNota(r.nota_final)}</p>
+    </article>`;
+  },
+
+  async acaoNaLista(e) {
+    const botao = e.target.closest('[data-acao]');
+    if (!botao) return;
+    const review = estado.reviews.find(r => r.id === botao.dataset.id);
+    if (botao.dataset.acao === 'editar') this.abrirFicha(review);
+    if (botao.dataset.acao === 'excluir' && confirm(`Excluir esta review de ${Consultas.nomeJogo(review.jogo_id)}?`)) {
+      await executar('excluirReview', [review.id], 'Review excluída.');
+    }
+  },
+
+  abrirFicha(review, jogoId) {
+    this.montarNotas();
+    const form = $('#form-review');
+    form.reset();
+    campo(form, 'id').value = '';
+    // Campos ocultos não são limpos pelo reset(); zera as notas
+    estado.constantes.categorias.filter(c => !c.booleano).forEach(c => { campo(form, c.chave).value = ''; });
+    if (review) {
+      const campos = { id: review.id, jogo_id: review.jogo_id, data: review.data };
+      estado.constantes.categorias.forEach(c => { campos[c.chave] = review[c.chave]; });
+      definirCampos(form, campos);
+    } else {
+      campo(form, 'data').value = hojeISO();
+      if (jogoId) campo(form, 'jogo_id').value = jogoId;
+    }
+    this.editor.definirHtml(review ? review.comentario : '');
+    const nome = review ? Consultas.nomeJogo(review.jogo_id) : '';
+    $('[data-titulo]', form).textContent = review ? `Editando review de ${nome}` : 'Review nova';
+    this.atualizarPlataformas(review ? review.plataforma : '');
+    this.atualizarPrevia();
+    abrirFicha(form);
+  },
+
+  /** Plataformas do jogo escolhido (ou todas, se o jogo não tiver nenhuma marcada). */
+  atualizarPlataformas(valorAtual) {
+    const jogo = estado.jogoPorId[campo($('#form-review'), 'jogo_id').value];
+    const plats = Consultas.plataformasDe(jogo).length ? Consultas.plataformasDe(jogo) : [...estado.plataformas];
+    if (valorAtual && !plats.includes(valorAtual)) plats.push(valorAtual);
+    const sel = $('#review-plataforma');
+    preencherSelect(sel, plats, 'Escolha');
+    if (valorAtual) sel.value = valorAtual;
+    else if (plats.length === 1) sel.value = plats[0];
+  },
+
+  atualizarPrevia() {
+    const form = $('#form-review');
+    $$('.estrelas', form).forEach(g => {
+      const valor = campo(form, g.dataset.chave).value;
+      sincronizarEstrelas(g, valor);
+      $(`[data-saida="${g.dataset.chave}"]`, form).textContent = valor ? formatarNota(valor) : '–';
+    });
+    $('#review-previa').textContent = formatarNota(Consultas.notaFinal(lerFormulario(form)));
+  },
+
+  async salvar(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const dados = lerFormulario(form);
+    dados.comentario = this.editor.obterHtml();
+    const faltando = estado.constantes.categorias.filter(c => !dados[c.chave]).map(c => c.rotulo);
+    if (faltando.length) { avisar(`Falta preencher: ${faltando.join(', ')}.`, true); return; }
+    if (await executar('salvarReview', [dados], dados.id ? 'Review atualizada.' : 'Review salva.')) fecharFicha(form);
+  }
+};
+</script>
+
+  <script>
+/* =====================================================================
+   js_ajustes — página Ajustes: pesos das categorias e pasta do Drive.
+   ===================================================================== */
+
+Paginas.ajustes = {
+  iniciar() {
+    const formPesos = $('#form-pesos');
+    formPesos.addEventListener('input', () => this.atualizarSoma());
+    formPesos.addEventListener('submit', async e => {
+      e.preventDefault();
+      await executar('salvarPesos', [lerFormulario(e.currentTarget)], 'Pesos salvos. As notas foram recalculadas.');
+    });
+    $('#form-ajustes').addEventListener('submit', async e => {
+      e.preventDefault();
+      await executar('salvarAjustes', [lerFormulario(e.currentTarget)], 'Pasta salva.');
+    });
+  },
+
+  renderizar() {
+    $('#pesos-linhas').innerHTML = estado.constantes.categorias.map(c => `<tr>
+      <td><label for="peso-${c.chave}">${esc(c.rotulo)}</label></td>
+      <td class="centro"><input type="number" id="peso-${c.chave}" class="campo-linha campo-peso" min="0" step="any"
+        name="${c.chave}" value="${esc(estado.pesos[c.chave])}" required></td>
+      <td class="num" data-pct="${c.chave}"></td>
+    </tr>`).join('');
+    this.atualizarSoma();
+
+    const { pasta_drive_id: id, pasta_nome: nome } = estado.ajustes || {};
+    campo($('#form-ajustes'), 'pasta_drive_id').value = id || '';
+    $('#ajustes-pasta-status').textContent = id
+      ? `Pasta atual: ${nome || id}`
+      : 'Nenhuma pasta escolhida: o envio de capas está desligado.';
+  },
+
+  atualizarSoma() {
+    const form = $('#form-pesos');
+    const valores = Object.fromEntries(estado.constantes.categorias.map(c => [c.chave, Number(campo(form, c.chave).value) || 0]));
+    const soma = Object.values(valores).reduce((a, b) => a + b, 0);
+    $('#pesos-soma').textContent = String(soma).replace('.', ',');
+    Object.entries(valores).forEach(([chave, v]) => {
+      $(`[data-pct="${chave}"]`).textContent = soma ? `${(v / soma * 100).toFixed(1).replace('.', ',')}%` : '–';
+    });
+  }
+};
+</script>
+
+  <script>window.trocarCapasDeExemplo && trocarCapasDeExemplo();</script>
+<script>
+/* =====================================================================
+   js_main — inicialização: liga componentes e páginas e carrega os dados.
+   ===================================================================== */
+
+Dica.iniciar();
+prepararSeletores();
+Object.values(Paginas).forEach(p => p.iniciar());
+$$('#abas [data-pagina]').forEach(b => b.addEventListener('click', () => irPara(b.dataset.pagina)));
+irPara('resumo');
+executar('carregarDados', []);
+</script>
+
+<script>
+/* Atalhos do preview: preview.html#pagina:acao abre uma página e, opcionalmente, um formulário. */
+window.addEventListener('load', () => setTimeout(() => {
+  const [pagina, acao] = decodeURIComponent(location.hash.slice(1)).split(':');
+  if (pagina) irPara(pagina);
+  const jogo = nome => estado.jogos.find(j => j.nome === nome);
+  const acoes = {
+    'novo-jogo': () => Paginas.biblioteca.abrirFicha(null),
+    'editar-jogo': () => Paginas.biblioteca.abrirFicha(jogo('Elden Ring')),
+    'nova-sessao': () => Paginas.sessoes.abrirFicha(null),
+    'calendario': () => { Paginas.sessoes.abrirFicha(null); $('#form-sessao [name=data]').focus(); },
+    'horas': () => { Paginas.sessoes.abrirFicha(null); const i = $('#form-sessao [name=inicio]'); i.value = '21:30'; i.focus(); },
+    'nova-review': () => {
+      Paginas.reviews.abrirFicha(null, jogo('Elden Ring').id);
+      const f = $('#form-review');
+      [['jogabilidade', 9.5], ['historia', 8], ['direcao_arte', 10], ['trilha_sonora', 8.5]].forEach(([k, v]) => { campo(f, k).value = v; });
+      Paginas.reviews.editor.definirHtml('A <strong>direção de arte</strong> é absurda.<ul><li>Mundo aberto bem pensado</li><li>Chefes difíceis, mas justos</li></ul>');
+      Paginas.reviews.atualizarPrevia();
+    }
+  };
+  if (acoes[acao]) acoes[acao]();
+  if (acao !== 'calendario' && acao !== 'horas') window.scrollTo(0, 0);
+}, 400));
+
+</script>
+</body>
+</html>
